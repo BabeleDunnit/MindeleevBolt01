@@ -85,6 +85,20 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Rischio progettuale:** massimizzare la simmetria o ridurre la ricompensa teorica **non** garantisce che l'economia del gioco rimanga in equilibrio. Evitare di confondere qualità estetica, punteggio di risonanza, ricompensa e profitto cumulativo.
 
+### Correzione allineamento WebGL durante lo scroll mobile — 29 novembre 2026
+
+**Segnalazione con screenshot su iPhone** (utente): nel Resonance Playground, muovendo verticalmente la pagina, i tile-indizio e i Polytroni rimanevano reciprocamente allineati **ma si separavano dagli esagoni SVG**, con offset variabile durante lo scroll. Si trattava di un problema di compositing/coordinate, **non** delle posizioni esagonali o delle regole della risonanza.
+
+**Diagnosi nel codice:** il renderer globale [PolytronPeriodicLab.tsx](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/src/experiments/PolytronPeriodicLab.tsx) usava un canvas CSS fixed a 100vw × 100vh, ma dimensionava il drawing buffer con window.innerWidth × window.innerHeight e proiettava ogni rettangolo DOM riferendolo all'origine della finestra. Su mobile Safari la misura di 100vh, la visual viewport e innerHeight possono differire e variare durante l'apparizione delle barre del browser: il canvas compositato introduceva scala e traslazione spurie rispetto agli SVG/DOM.
+
+**Modifica** nel ramo [experiment/kaleidoscope-radius](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius), commit [61d0b58](https://github.com/BabeleDunnit/MindeleevBolt01/commit/61d0b5821b944025cd0e0ace2360accb750847ef):
+- Nuovo helper puro [sharedWebglViewport.ts](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/src/polytron/sharedWebglViewport.ts): la dimensione WebGL è la *dimensione reale misurata* del canvas; ogni rettangolo Polytron viene espresso **in coordinate locali del medesimo canvas**; Y è invertita per WebGL. I rettangoli completamente fuori canvas sono esclusi.
+- La **viewport di proiezione conserva l'intero riquadro del Polytrone**; la sola **scissor** viene ritagliata per non stirare o spostare figure parzialmente visibili al margine quando si scorre.
+- [check-kaleidoscope-lab.mjs](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/scripts/check-kaleidoscope-lab.mjs): regressioni automatiche su differenza 100vh/innerHeight, offset della barra browser, scorrimento verticale, resize, clipping superiore/inferiore/laterale.
+- Nessun cambiamento a generatore artistico, geometria/coordinate esagonali, scoring, tre economie, Polytron Dance o ENERGY. **Verifica visiva sullo stesso browser iOS che presentava il difetto ancora necessaria**, indipendentemente da CI/browser desktop.
+
+[Workflow Actions di controllo](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46255067389). La modifica vale per il **renderer condiviso**, quindi verificare regressioni anche nelle viste generatore, Explorer e Tavola Polytronica.
+
 ### Tre modelli economici selezionabili — esperimento del 27 novembre 2026
 
 **Motivazione dell'autore:** le risposte degli Explorer non risultavano convincenti; tornare al valutatore già fondato su colore, gruppo, periodo, grafo e simmetrie. Il problema immediato è che una commissione qualunque può generare ricompensa >= 0, favorendo il clic ripetuto. Non alterare per ora generatore artistico, scorer di qualità, Polytron Dance, né introdurre costi di acquisto, di movimento, di evoluzione del Mutatron o upkeep. L'energia dei Polytroni deve rimanere conservativa.
@@ -183,6 +197,10 @@ La presenza di un'ipotesi in una sessione storica **non** implica che sia approv
 A fine sessione significativa aggiornare il documento (tramite PR, rispettando le protezioni di `main`) con: data, branch e commit effettivo, cambiamenti realizzati, test e simulazioni eseguiti, decisioni dell'autore, limiti aperti e prossimo esperimento. Non trasformarlo in una trascrizione completa: per la storia usare gli altri documenti.
 
 ### Changelog
+
+- **2026-11-29 (allineamento mobile WebGL/SVG)** — Corrette dimensioni e coordinate del WebGL condiviso rispetto al canvas CSS misurato e non a window.innerHeight; clipping separato da viewport; test contro drift da scroll e browser chrome iOS. Nessun cambiamento a contenuti o regole.
+
+
 
 - **2026-11-27 (tre economie)** — Nel Resonance Playground aggiunti modelli selezionabili Attuale, Soglia al 50% e Miglioramento post-Dance: esiti con segno, confronto simultaneo, ledger e protezione dell'energia impegnata. Scoring, generatore artistico, Dance, costi e RC01 invariati. In prova; non ancora bilanciato.
 
