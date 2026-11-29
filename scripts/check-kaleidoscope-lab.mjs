@@ -13,6 +13,66 @@ try{
   tsconfig:"tsconfig.app.json",logLevel:"warning"
  });
  const k=await import(pathToFileURL(outfile).href);
+ const viewportFile=join(root,"webgl-viewport.mjs");
+ await build({
+  entryPoints:["src/polytron/sharedWebglViewport.ts"],
+  outfile:viewportFile,bundle:true,format:"esm",platform:"node",
+  packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
+ });
+ const screen=await import(pathToFileURL(viewportFile).href);
+ const rect=(left,top,width,height)=>({
+  left,top,width,height,right:left+width,bottom:top+height
+ });
+ // Regression: CSS 100vh can be taller than innerHeight on mobile Safari.
+ // WebGL geometry MUST use the CSS canvas bounding box, not innerHeight.
+ const canvas=rect(0,0,390,900);
+ const tile=rect(130,320,64,64);
+ assert.deepEqual(screen.canvasWebglSize(canvas),
+  {width:390,height:900});
+ const cellRegion=screen.webglRegionForCell(canvas,tile);
+ assert.deepEqual(cellRegion,{
+  viewport:{x:130,y:516,width:64,height:64},
+  scissor:{x:130,y:516,width:64,height:64}
+ });
+ // Browser toolbar relocation moves both DOM boxes in the same coordinate
+ // space: this must not displace any Polytron against its SVG hex.
+ assert.deepEqual(screen.webglRegionForCell(
+  rect(0,85,390,900),rect(130,405,64,64)
+ ),cellRegion,"Shared mobile viewport offsets must cancel out");
+ // Scrolling only the content must move the full viewport naturally.
+ assert.deepEqual(screen.webglRegionForCell(
+  canvas,rect(130,200,64,64)
+ ),{
+  viewport:{x:130,y:636,width:64,height:64},
+  scissor:{x:130,y:636,width:64,height:64}
+ });
+ // The scissor clips at screen edges but the projection viewport keeps the
+ // full tile dimensions: otherwise cells stretch while entering the screen.
+ assert.deepEqual(screen.webglRegionForCell(
+  canvas,rect(130,-30,64,64)
+ ),{
+  viewport:{x:130,y:866,width:64,height:64},
+  scissor:{x:130,y:866,width:64,height:34}
+ });
+ assert.deepEqual(screen.webglRegionForCell(
+  canvas,rect(130,878,64,64)
+ ),{
+  viewport:{x:130,y:-42,width:64,height:64},
+  scissor:{x:130,y:0,width:64,height:22}
+ });
+ assert.deepEqual(screen.webglRegionForCell(
+  canvas,rect(-22,320,64,64)
+ ),{
+  viewport:{x:-22,y:516,width:64,height:64},
+  scissor:{x:0,y:516,width:42,height:64}
+ });
+ assert.equal(screen.webglRegionForCell(canvas,rect(130,-80,64,64)),null);
+ assert.equal(screen.webglRegionForCell(canvas,rect(130,950,64,64)),null);
+ // Different mobile bar states may resize 100vh. The coordinates must
+ // reproject from the newly measured canvas bounds on *every* frame.
+ assert.equal(screen.webglRegionForCell(
+  rect(0,0,390,830),rect(130,320,64,64)
+ ).viewport.y,446);
  const labels=[7,19,37,61,91];
  for(let radius=1;radius<=5;radius++){
   assert.equal(k.kaleidoCellCount(radius),labels[radius-1]);
@@ -88,6 +148,13 @@ try{
  const ui=await readFile("src/experiments/KaleidoscopeLab.tsx","utf8");
  const renderer=await readFile("src/experiments/PolytronPeriodicLab.tsx","utf8");
  const css=await readFile("src/experiments/KaleidoscopeLab.css","utf8");
+ assert(renderer.includes("canvas.getBoundingClientRect()")&&
+  renderer.includes("canvasWebglSize(canvasRect)")&&
+  renderer.includes("webglRegionForCell(canvasRect,rect)")&&
+  renderer.includes("renderer.setViewport(x,y,width,height)")&&
+  renderer.includes("renderer.setScissor(scissor.x,scissor.y,scissor.width,scissor.height)")&&
+  !renderer.includes("window.innerWidth,h=window.innerHeight"),
+  "WebGL must align to the measured CSS canvas on scrolling iOS browsers");
  assert(app.includes('experiment") === "kaleidoscope-lab"')&&
   app.includes("<KaleidoscopeLab />"),
   "The standalone experiment must be routable, not called RC02");
