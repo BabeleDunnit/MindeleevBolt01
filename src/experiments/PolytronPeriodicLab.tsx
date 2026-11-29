@@ -12,6 +12,7 @@ import {gradientFaceUsage,type GradientSelection,type GradientOrder} from "@/pol
 import {gradientPair} from "@/polytron/gradientPalettes";
 import PeriodicGradientPicker from "@/experiments/PeriodicGradientPicker";
 import {intrinsicEnergy} from "@/polytron/mindeleevLife";
+import {canvasWebglSize,webglRegionForCell} from "@/polytron/sharedWebglViewport";
 
 const ink="#e9f8ff",soft="#a6c4d3",mint="#80e3d2",line="#456a7b",bg="#071623",card="#102b3c";
 const control:CSSProperties={background:"#153d51",color:ink,border:"1px solid #548195",padding:"9px 11px",borderRadius:9,fontSize:13};
@@ -122,7 +123,12 @@ export function SharedPeriodic3D({palette,rotate,gradient}:{palette:number;rotat
   const frame=(time:number)=>{
    if(!alive)return;
    if(document.hidden){raf=requestAnimationFrame(frame);return;}
-   const w=window.innerWidth,h=window.innerHeight;
+   // The fixed canvas uses CSS 100vh/100vw, which can differ markedly from
+   // innerHeight on mobile Safari as browser chrome appears/disappears.
+   // Always match the actual canvas box, not the browser's nominal viewport.
+   const canvasRect=canvas.getBoundingClientRect();
+   const {width:w,height:h}=canvasWebglSize(canvasRect);
+   if(w<=0||h<=0){raf=requestAnimationFrame(frame);return;}
    if(w!==lastWidth||h!==lastHeight){
     lastWidth=w;lastHeight=h;renderer.setSize(w,h,false);
    }
@@ -133,7 +139,10 @@ export function SharedPeriodic3D({palette,rotate,gradient}:{palette:number;rotat
    const cells=document.querySelectorAll<HTMLElement>("[data-polytron-viewport]");
    for(const cell of cells){
     const rect=cell.getBoundingClientRect();
-    if(rect.bottom<=0||rect.top>=h||rect.right<=0||rect.left>=w)continue;
+    // Canvas and target bounds share one DOM coordinate space, including
+    // visual-viewport offsets when an iOS browser toolbar moves.
+    const region=webglRegionForCell(canvasRect,rect);
+    if(!region)continue;
     const dna=cell.dataset.dna;
     if(!dna)continue;
     const hasTilePalette=cell.hasAttribute("data-kaleido-row")&&
@@ -144,12 +153,11 @@ export function SharedPeriodic3D({palette,rotate,gradient}:{palette:number;rotat
      Number.isInteger(colorCol)&&colorRow>=0&&colorRow<12&&
      colorCol>=0&&colorCol<12?
      {pair:gradientPair(colorRow,colorCol),order:"contrast" as const}:gradient;
-    const x=Math.max(0,Math.round(rect.left));
-    const y=Math.max(0,Math.round(h-rect.bottom));
-    const right=Math.min(w,Math.round(rect.right));
-    const top=Math.min(h,Math.round(h-rect.top));
-    const width=right-x,height=top-y;
-    if(width<12||height<12)continue;
+    // Use the full target size for projection, even if its visible scissor
+    // is clipped at the canvas edge. Clipping the *viewport* instead would
+    // squash a partially visible Polytron during vertical scrolling.
+    const {viewport,scissor}=region;
+    const {x,y,width,height}=viewport;
     let geo;
     try{geo=getGeo(dna,tileGradient);}
     catch{continue;}
@@ -203,7 +211,8 @@ export function SharedPeriodic3D({palette,rotate,gradient}:{palette:number;rotat
      flatCamera.updateProjectionMatrix();
      activeCamera=flatCamera;
     }
-    renderer.setViewport(x,y,width,height);renderer.setScissor(x,y,width,height);
+    renderer.setViewport(x,y,width,height);
+    renderer.setScissor(scissor.x,scissor.y,scissor.width,scissor.height);
     renderer.clearDepth();
     renderer.render(scene,activeCamera);
    }
