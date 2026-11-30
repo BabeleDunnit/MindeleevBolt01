@@ -144,10 +144,198 @@ try{
    }
   }
  }
+
+ // Atomic evolution is a distinct, optional operator graph; never rewrite
+ // the original generator (which still passes all the legacy tests above).
+ const atomicFile=join(root,"atomic-evolution.mjs");
+ await build({
+  entryPoints:["src/polytron/kaleidoscopeMutations.ts"],
+  outfile:atomicFile,bundle:true,format:"esm",platform:"node",
+  packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
+ });
+ const atomic=await import(pathToFileURL(atomicFile).href);
+ assert.deepEqual(atomic.KALEIDO_ATOMIC_KINDS,[
+  "palette","period","group","orbit","radius","symmetry","grammar"
+ ]);
+ const norm=layout=>layout.tiles.map(t=>[t.key,t.number,t.paletteRow,
+  t.paletteCol,t.angle,t.mirrored]).sort((a,b)=>a[0].localeCompare(b[0]));
+ const verifyAtomic=(before,result)=>{
+  const after=result.layout;
+  assert.equal(after.params.seed,before.params.seed);
+  assert.equal(after.params.generation,before.params.generation+1);
+  assert.equal(result.mutation.generation,after.params.generation);
+  assert.equal(result.mutation.distance,1);
+  assert.equal(atomic.kaleidoAtomicEditDistance(before,after),1);
+  assert.deepEqual(atomic.describeKaleidoAtomicDifference(before,after),{
+   kind:result.mutation.kind,affectedTiles:result.mutation.affectedTiles
+  });
+  assert.equal(result.mutation.fromSignature,atomic.kaleidoStateSignature(before));
+  assert.equal(result.mutation.toSignature,atomic.kaleidoStateSignature(after));
+  assert.notEqual(result.mutation.fromSignature,result.mutation.toSignature);
+  assert(after.tiles.length>0&&after.tiles.length<=after.cells.length-1);
+  assert.equal(new Set(after.tiles.map(t=>t.key)).size,after.tiles.length);
+  assert.equal(after.symmetryOrbits,
+   k.kaleidoOrbits(after.cells,after.params.symmetry).filter(o=>o.ring>0).length);
+  assert.equal(after.usedManifestations,
+   new Set(after.tiles.map(t=>t.number)).size);
+  assert.equal(after.totalIntrinsicEnergy,after.tiles.reduce(
+   (sum,t)=>sum+2+Math.floor((t.number-1)/5)+(t.number-1)%5,0));
+  const map=new Map(after.tiles.map(t=>[t.key,t]));
+  const shifts=after.params.symmetry==="C2"?[0,3]:
+   after.params.symmetry==="C3"?[0,2,4]:[0,1,2,3,4,5];
+  for(const tile of after.tiles)
+   for(const reflection of (after.params.symmetry==="D6"?[false,true]:[false]))
+    for(const rotation of shifts){
+     const x=k.kaleidoTransform(tile,rotation,reflection);
+     const target=map.get(x.q+","+x.r);
+     assert(target,"Atomic mutation must preserve all orbit partners");
+     assert.equal(target.number,tile.number);
+     assert.equal(target.paletteRow,tile.paletteRow);
+     assert.equal(target.paletteCol,tile.paletteCol);
+     assert.equal(target.orbit,tile.orbit);
+    }
+  for(const edge of after.edges)
+   assert((edge.from==="0,0"||map.has(edge.from))&&
+    (edge.to==="0,0"||map.has(edge.to)),
+    "Every inherited graph edge remains attached to a valid tile");
+ };
+ const initial=k.generateKaleidoscope({
+  radius:3,family:"metatron",symmetry:"D6",seed:137,generation:0
+ });
+ assert.equal(atomic.kaleidoAtomicEditDistance(initial,initial),0);
+ const commands=atomic.kaleidoAtomicCandidates(initial);
+ assert.deepEqual(new Set(commands.map(c=>c.kind)),
+  new Set(atomic.KALEIDO_ATOMIC_KINDS),
+  "A genuine artwork should offer all seven atomic mutations");
+ for(const kind of atomic.KALEIDO_ATOMIC_KINDS){
+  const cmd=commands.find(c=>c.kind===kind);
+  const result=atomic.applyKaleidoAtomicMutation(initial,cmd);
+  verifyAtomic(initial,result);
+  if(kind==="grammar"||kind==="symmetry"){
+   assert.deepEqual(norm(initial),norm(result.layout),
+    "Switching grammar or symmetry changes only future constraints");
+   assert.deepEqual(initial.edges,result.layout.edges,
+    "Heritage graph must not be redrawn");
+   assert.equal(result.layout.visualFamily,initial.params.family);
+  }
+  if(kind==="radius"){
+   assert.deepEqual(norm(initial),norm(result.layout),
+    "A larger empty annulus must preserve every existing tile");
+  }
+  if(kind==="palette"){
+   assert.deepEqual(initial.tiles.map(t=>t.number),
+    result.layout.tiles.map(t=>t.number),
+    "Color shifts must not mutate DNA");
+  }
+  if(kind==="group"||kind==="period"){
+   assert.deepEqual(initial.tiles.map(t=>t.key+","+t.paletteRow+","+t.paletteCol),
+    result.layout.tiles.map(t=>t.key+","+t.paletteRow+","+t.paletteCol),
+    "DNA shifts must not mutate positions or colors");
+  }
+ }
+ // Reversibility: no merging of palette/number classes is permitted.
+ for(const cmd of commands.filter(c=>
+  c.kind==="palette"||c.kind==="group"||c.kind==="period")){
+  const after=atomic.applyKaleidoAtomicMutation(initial,cmd).layout;
+  const back=atomic.kaleidoAtomicCandidates(after).find(reverse=>
+   reverse.kind===cmd.kind&&reverse.delta===-cmd.delta&&
+   (cmd.kind==="palette"?
+    reverse.axis===cmd.axis&&
+    reverse.row===cmd.row+(cmd.axis==="source"?cmd.delta:0)&&
+    reverse.col===cmd.col+(cmd.axis==="destination"?cmd.delta:0):
+    reverse.number===cmd.number+
+     cmd.delta*(cmd.kind==="period"?5:1)));
+  assert(back,"Every attribute mutation must have a one-edit inverse");
+  const restored=atomic.applyKaleidoAtomicMutation(after,back).layout;
+  assert.deepEqual(norm(restored),norm(initial));
+ }
+ // A symmetry constraint may weaken without visual change, then be
+ // strengthened back only if the existing composition remains compatible.
+ const fromD6=atomic.applyKaleidoAtomicMutation(initial,
+  {kind:"symmetry",to:"C6"}).layout;
+ assert(atomic.kaleidoAtomicCandidates(fromD6).some(c=>
+  c.kind==="symmetry"&&c.to==="D6"));
+ const fromC6=atomic.applyKaleidoAtomicMutation(fromD6,
+  {kind:"symmetry",to:"C3"}).layout;
+ assert(atomic.kaleidoAtomicCandidates(fromC6).some(c=>
+  c.kind==="symmetry"&&c.to==="C6"));
+ assert(!atomic.kaleidoAdjacentSymmetries("C3").includes("C2"));
+ // Radius shrinking is atomic ONLY if every tile and player Pawn on the
+ // disappearing annulus is absent; the existing composition must remain.
+ let shrinkable=k.generateKaleidoscope({
+  radius:4,family:"crystal",symmetry:"C3",seed:21,generation:0
+ });
+ let safety=0;
+ while(shrinkable.tiles.some(t=>t.ring===4)){
+  assert(safety++<80,"Outer annulus should be removable by a finite sequence");
+  const orbit=k.kaleidoOrbits(shrinkable.cells,shrinkable.params.symmetry)
+   .find(o=>o.ring===4&&o.cells.some(c=>
+    shrinkable.tiles.some(t=>t.key===c.key)));
+  const next=atomic.applyKaleidoAtomicMutation(shrinkable,{
+   kind:"orbit",orbitId:orbit.id,action:"remove"
+  });
+  verifyAtomic(shrinkable,next);shrinkable=next.layout;
+ }
+ const outCell=shrinkable.cells.find(c=>c.ring===4).key;
+ assert(atomic.kaleidoAtomicCandidates(shrinkable).some(c=>
+  c.kind==="radius"&&c.delta===-1));
+ assert(!atomic.kaleidoAtomicCandidates(shrinkable,[outCell]).some(c=>
+  c.kind==="radius"&&c.delta===-1),
+  "Never delete a live player's cell during radius shrink");
+ assert.throws(()=>atomic.applyKaleidoAtomicMutation(
+  shrinkable,{kind:"radius",delta:-1},[outCell]),/unavailable/);
+ const smaller=atomic.applyKaleidoAtomicMutation(shrinkable,{
+  kind:"radius",delta:-1
+ }).layout;
+ assert.deepEqual(norm(shrinkable),norm(smaller));
+ assert.equal(smaller.cells.length,37);
+ assert.deepEqual(smaller.edges,shrinkable.edges);
+ // Long deterministic lineages across the complete family/radius/symmetry
+ // matrix; every single generation is independently checked to be d=1.
+ const seenKinds=new Set();
+ for(const family of k.KALEIDOSCOPE_FAMILIES)
+  for(const symmetry of k.KALEIDOSCOPE_SYMMETRIES)
+   for(const radius of [1,2,3,4,5]){
+    const params={family,symmetry,radius,seed:137,generation:0};
+    let prior=k.generateKaleidoscope(params);
+    let duplicate=k.generateKaleidoscope(params);
+    let previousMutation=null;
+    for(let i=0;i<32;i++){
+     const next=atomic.evolveKaleidoscopeAtomically(prior,{
+      previousMutation
+     });
+     const repeat=atomic.evolveKaleidoscopeAtomically(duplicate,{
+      previousMutation
+     });
+     verifyAtomic(prior,next);
+     assert.deepEqual(next,repeat,
+      "Seeded one-edit evolution must be exactly reproducible");
+     seenKinds.add(next.mutation.kind);
+     prior=next.layout;duplicate=repeat.layout;
+     previousMutation=next.mutation;
+    }
+   }
+ assert.deepEqual(seenKinds,new Set(atomic.KALEIDO_ATOMIC_KINDS),
+  "Long lineages must encounter all seven classes of legal edits");
+
  const app=await readFile("src/App.tsx","utf8");
  const ui=await readFile("src/experiments/KaleidoscopeLab.tsx","utf8");
  const renderer=await readFile("src/experiments/PolytronPeriodicLab.tsx","utf8");
  const css=await readFile("src/experiments/KaleidoscopeLab.css","utf8");
+ const resonanceUi=await readFile("src/experiments/ResonancePlayground.tsx","utf8");
+ assert(ui.includes("evolveKaleidoscopeAtomically(old.layout")&&
+  ui.includes('return "atomic"')&&
+  ui.includes("Riparti dalla stessa origine")&&
+  ui.includes("evolutionMode={evolutionMode}")&&
+  ui.includes("lastAtomicMutation={lastMutation}")&&
+  ui.includes("mutationHistory={history}")&&
+  ui.includes('visualFamily==="metatron"')&&
+  resonanceUi.includes("const recipeKey=String(layout.params.seed)")&&
+  resonanceUi.includes("onEvolve(pawns.map(p=>p.key))")&&
+  resonanceUi.includes("onPawnKeysChange(pawns.map(p=>p.key))")&&
+  resonanceUi.includes("lastAtomicMutation.label")&&
+  css.includes(".kaleido-atomic-panel"),
+  "UI must preserve a complete ongoing session and expose atomic lineage");
  assert(renderer.includes("canvas.getBoundingClientRect()")&&
   renderer.includes("canvasWebglSize(canvasRect)")&&
   renderer.includes("webglRegionForCell(canvasRect,rect)")&&
@@ -183,7 +371,7 @@ try{
   css.includes("grid-template-columns:minmax(0,1fr)")&&
   css.includes("column-count:1;column-width:auto"),
   "Narrow touch layouts must remain vertically stacked without horizontal overflow");
- console.log("PASS Kaleidoscope Lab: 4 families × 4 symmetries × 5 radii × 5 generations,"+
+ console.log("PASS Kaleidoscope Lab: 7 atomic edits × 4 families × 4 symmetries × 5 radii,"+
   " exact orbit symmetry, deterministic lineage, real flat-Z viewports and UI");
 }finally{
  await rm(root,{recursive:true,force:true});
