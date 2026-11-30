@@ -694,9 +694,11 @@ try{
  assert(analyzer.includes("Energia impegnata")&&
   analyzer.includes("Esito")&&analyzer.includes("Resa")&&
   analyzer.includes("lowYieldPlacements")&&
-  analyzer.includes("worseningPlacements")&&
+  analyzer.includes("worseningQualityPlacements")&&
+  analyzer.includes("negativeSettlementPlacements")&&
   !analyzer.includes("Acquisti iniziali")&&
-  !analyzer.includes("Costo ogni Evolve"));
+  !analyzer.includes("Costo ogni Evolve"),
+  "Historical no-purchase rules and new model-aware risks coexist");
  const boardHeaderOpen=ui.indexOf('<div className="resonance-stage-head">');
  const reachControl=ui.indexOf('id="resonance-reach"');
  const reachLabel=ui.indexOf('htmlFor="resonance-reach"');
