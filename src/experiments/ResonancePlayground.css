@@ -740,3 +740,35 @@
 .resonance-economy-model strong.resonance-positive{
  color:#b5edcb;
 }
+
+/* One-mutation evolution visible alongside the Resonance economy controls. */
+.resonance-atomic-mode{display:grid!important;gap:8px;align-content:start}
+.resonance-atomic-mode>p,.resonance-atomic-mode>small{
+ color:#afcac7;font-size:11px!important;line-height:1.5;margin:0!important;
+}
+.resonance-atomic-mode>label{font-size:11px;font-weight:760;color:#c8dfd3}
+.resonance-atomic-mode>select{
+ min-height:40px;border:1px solid #689a84;border-radius:8px;
+ background:#1b3d45;color:#e8f6e8;padding:8px;font-size:12px;
+}
+.resonance-atomic-last{
+ display:grid;gap:5px;border:1px solid #568c75;
+ background:#1b4140;padding:9px 10px;border-radius:9px;
+}
+.resonance-atomic-last strong{color:#f1dfb5;font-size:12px}
+.resonance-atomic-last span{font-size:11px;color:#bdddd1;line-height:1.4}
+.resonance-atomic-history{
+ border-top:1px solid #4e796f;padding-top:7px;
+}
+.resonance-atomic-history summary{cursor:pointer;font-size:11px;color:#e3eedb}
+.resonance-atomic-history>div{
+ display:grid;gap:3px;padding:7px 0;border-bottom:1px solid #3c6063;
+}
+.resonance-atomic-history strong{font-size:11px;color:#e9dfba}
+.resonance-atomic-history span,.resonance-atomic-history small{
+ color:#b5cbc7;font-size:10px;line-height:1.4;
+}
+.resonance-atomic-restart{
+ border:1px solid #63958a;border-radius:9px;background:#244d4c;
+ color:#e4f5dd;padding:10px 12px;cursor:pointer;font-size:11px;
+}
