@@ -11,6 +11,9 @@ import {
 } from "@/polytron/resonanceField";
 import type {DifficultyReport} from "@/polytron/resonanceDifficulty";
 import {polytronDance,type DanceResult} from "@/polytron/polytronDance";
+import type {
+ KaleidoMutationRecord,KaleidoEvolutionMode
+} from "@/polytron/kaleidoscopeMutations";
 import {
  commissionEnergyChange,planResonanceSettlement,signedEnergy,
  RESONANCE_ECONOMY_MODE_IDS,RESONANCE_ECONOMY_LABELS,
@@ -38,16 +41,25 @@ const coord=(q:number,r:number,radius:number)=>{
 type OwnedPolytron=ResonancePawn&{seal:number;name:string};
 type Props={
  layout:KaleidoLayout;
- onEvolve:()=>void;
+ onEvolve:(occupiedKeys?:readonly string[])=>void;
  onGenesis:()=>void;
+ evolutionMode:KaleidoEvolutionMode;
+ onEvolutionModeChange:(mode:KaleidoEvolutionMode)=>void;
+ lastAtomicMutation:KaleidoMutationRecord|null;
+ mutationHistory:readonly KaleidoMutationRecord[];
+ onRestartOrigin:()=>void;
+ onPawnKeysChange:(keys:readonly string[])=>void;
  onLoadPreset:(preset:ResonanceCalibrationPreset)=>void
 };
 export default function ResonancePlayground({
- layout,onEvolve,onGenesis,onLoadPreset
+ layout,onEvolve,onGenesis,onLoadPreset,
+ evolutionMode,onEvolutionModeChange,lastAtomicMutation,mutationHistory,
+ onRestartOrigin,onPawnKeysChange
 }:Props){
  const radius=layout.params.radius;
- const recipeKey=[radius,layout.params.family,layout.params.symmetry,
-  layout.params.seed].join("|");
+ // A mutation may change radius/grammar/symmetry within the SAME lineage.
+ // Explicit configure/Genesis/preset load remount the whole Playground.
+ const recipeKey=String(layout.params.seed);
  const [selectedCalibrationId,setSelectedCalibrationId]=
   useState<ResonanceCalibrationPreset["id"]>(
    ()=>calibrationPresetFor(layout.params)?.id??"A");
@@ -55,6 +67,9 @@ export default function ResonancePlayground({
  const [treasury,setTreasury]=useState(48);
  const [economyMode,setEconomyMode]=useState<ResonanceEconomyMode>("current");
  const [pawns,setPawns]=useState<OwnedPolytron[]>([]);
+ useEffect(()=>{
+  onPawnKeysChange(pawns.map(p=>p.key));
+ },[pawns,onPawnKeysChange]);
  const [home,setHome]=useState<OwnedPolytron[]>([]);
  const [returnSeal,setReturnSeal]=useState<number|null>(null);
  const [nextSeal,setNextSeal]=useState(1);
@@ -381,7 +396,7 @@ export default function ResonancePlayground({
     "nessun accredito o addebito. ")+
    "I Polytroni conservano energia; ora parte la Dance.");
   setHoverKey(null);setPreviewKey(null);setMoveFrom(null);
-  onEvolve();
+  onEvolve(pawns.map(p=>p.key));
  };
  const claim=()=>advance(true);
  const suggest=()=>{
@@ -688,6 +703,43 @@ export default function ResonancePlayground({
    </div>
   </section>
   <aside className="kaleido-controls resonance-sidebar">
+   <section className="kaleido-control-block resonance-atomic-mode">
+    <div className="kaleido-section-top">
+     <h2>Evoluzione del Mutatron</h2>
+     <strong>{evolutionMode==="atomic"?"1 edit":"Originale"}</strong>
+    </div>
+    <p>Le richieste cambiano per un solo operatore semantico
+     nella modalità incrementale. La modalità artistica mantiene
+     il comportamento storico.</p>
+    <label htmlFor="resonance-evolution-mode">Tipo di Evolve</label>
+    <select id="resonance-evolution-mode" value={evolutionMode}
+     onChange={e=>onEvolutionModeChange(e.target.value as KaleidoEvolutionMode)}>
+     <option value="atomic">Incrementale · una mutazione</option>
+     <option value="artistic">Artistica originale</option>
+    </select>
+    {evolutionMode==="atomic"&&<>
+     <div className="resonance-atomic-last">
+      {lastAtomicMutation?<>
+       <strong>{lastAtomicMutation.label} · distanza di edit 1</strong>
+       <span>{lastAtomicMutation.detail}</span>
+      </>:<span>La prossima evoluzione cambierà una sola cosa.</span>}
+     </div>
+     <details className="resonance-atomic-history">
+      <summary>Storia delle mutazioni · {mutationHistory.length}</summary>
+      {mutationHistory.slice().reverse().map(e=><div key={e.generation}>
+       <strong>G{e.generation}: {e.label}</strong>
+       <span>{e.detail}</span>
+      </div>)}
+      <small>{mutationHistory.length} passi lungo questo percorso,
+       non necessariamente la distanza minima dall'origine.</small>
+     </details>
+    </>}
+    <button className="resonance-atomic-restart" type="button"
+     onClick={onRestartOrigin}>Riparti dalla stessa origine</button>
+    <small>Il riavvio esplicito azzera il Playground. Un normale Evolve
+     conserva Polytroni e ENERGY; la Dance continua a muovere i Polytroni
+     separatamente dalla mutazione della richiesta.</small>
+   </section>
    <section className="kaleido-control-block resonance-economy-model">
     <div className="kaleido-section-top">
      <h2>Economia energetica</h2>
