@@ -89,7 +89,18 @@ export default function ResonancePlayground({
  const [showPlan,setShowPlan]=useState(false);
  const [selectedScenarioId,setSelectedScenarioId]=useState("quality");
  const [showGraph,setShowGraph]=useState(true);
- const [difficulty,setDifficulty]=useState<DifficultyReport|null>(null);
+ const plannerBudget=clamp(treasury,2,10000);
+ // Worker reports are asynchronous. A placement may render before the
+ // previous worker's report is cleared by useEffect; never pair samples
+ // from a previous board with the newly committed Polytrons/ENERGY.
+ const analysisSignature=JSON.stringify({
+  requestKey,budget:plannerBudget,settings,pawns
+ });
+ const [difficultySnapshot,setDifficultySnapshot]=useState<{
+  signature:string;report:DifficultyReport
+ }|null>(null);
+ const difficulty=difficultySnapshot?.signature===analysisSignature?
+  difficultySnapshot.report:null;
  const [analyzerState,setAnalyzerState]=useState("Analisi in preparazione");
  const [claimed,setClaimed]=useState(false);
  const [lastEvent,setLastEvent]=useState("");
@@ -182,7 +193,6 @@ export default function ResonancePlayground({
   planResonanceSettlement(treasury,forecastCommitted,forecastReward):null;
  const forecastValid=preview?canPlace:isEditPreview?editFits:true;
  const pinnedCandidate=Boolean(candidate&&previewKey===candidate.key);
- const plannerBudget=clamp(treasury,2,10000);
  const targetPalettes=useMemo(()=>{
   const map=new Map<string,{row:number;col:number;count:number}>();
   for(const t of layout.tiles){
@@ -235,7 +245,7 @@ export default function ResonancePlayground({
  useEffect(()=>{
   let active=true;
   let worker:Worker|undefined;
-  setDifficulty(null);setAnalyzerState("Analisi euristica in corso…");
+  setDifficultySnapshot(null);setAnalyzerState("Analisi euristica in corso…");
   try{
    worker=new Worker(new URL("../polytron/resonanceDifficulty.worker.ts",import.meta.url),
     {type:"module"});
@@ -243,7 +253,8 @@ export default function ResonancePlayground({
     if(!active)return;
     if(e.data.error){setAnalyzerState("Analisi non disponibile: "+e.data.error);return;}
     if(e.data.result){
-     setDifficulty(e.data.result);setAnalyzerState("");
+     setDifficultySnapshot({signature:analysisSignature,report:e.data.result});
+     setAnalyzerState("");
     }
    };
    worker.onerror=()=>{if(active)setAnalyzerState("Worker di analisi non disponibile");};
@@ -252,7 +263,7 @@ export default function ResonancePlayground({
    setAnalyzerState("Analisi non disponibile: "+String(error));
   }
   return ()=>{active=false;worker?.terminate();};
- },[layout,plannerBudget,settings,pawns]);
+ },[layout,plannerBudget,settings,pawns,analysisSignature]);
 
  const chooseTargetPalette=(row:number,col:number)=>{
   setPaletteRow(row);setPaletteCol(col);setMoveFrom(null);setReturnSeal(null);
