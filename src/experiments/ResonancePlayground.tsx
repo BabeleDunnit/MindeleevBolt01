@@ -193,6 +193,12 @@ export default function ResonancePlayground({
   return [...map.values()].sort((a,b)=>b.count-a.count).slice(0,10);
  },[layout]);
  const scoreDelta=(preview?.quality??planned.quality)-planned.quality;
+ const nextMoveEconomicGain=difficulty?.nextMoveQuality==null?null:
+  commissionEnergyChange(layout,economyMode,
+   difficulty.nextMoveQuality,baselineQuality)-currentReward;
+ const nextMoveEnergy=difficulty?.nextMoveEnergy??null;
+ const nextMoveEconomicYield=nextMoveEconomicGain===null||nextMoveEnergy===null?
+  null:nextMoveEconomicGain/nextMoveEnergy;
 
  // Keep the economical experiment alive when Evolve changes the request;
  // reset only if the scenario's structure/seed is explicitly replaced.
@@ -332,16 +338,13 @@ export default function ResonancePlayground({
  };
  const changeEconomyMode=(mode:ResonanceEconomyMode)=>{
   if(mode===economyMode)return;
-  // Switching during a run would allow choosing the most favorable payout
-  // on every commission; reset the scenario for comparable experiments.
-  setEconomyMode(mode);setTreasury(initialBudget);
-  setPawns([]);setHome([]);setNextSeal(1);setReturnSeal(null);
-  setCompletedRequests(0);setLedger([]);setDanceInfo(null);
-  setBaseline({key:requestKey,pawns:[]});
-  setClaimed(false);setPreviewKey(null);setHoverKey(null);
-  setMoveFrom(null);
+  // This dropdown compares three payouts for the SAME exact answer.
+  // Never mutate Pawns, Home, the post-Dance baseline, treasury or ledger.
+  // The chosen model is used only if/when the commission is presented.
+  setEconomyMode(mode);
   setLastEvent("Economia "+RESONANCE_ECONOMY_LABELS[mode]+
-   ": prova riavviata sul Mutatron corrente.");
+   ": stessa domanda, risposta, ENERGY e storico. Solo l'esito "+
+   "di una futura presentazione segue ora il modello selezionato.");
  };
  const selectHint=(tile:KaleidoTile)=>{
   setNumber(tile.number);setPaletteRow(tile.paletteRow);setPaletteCol(tile.paletteCol);
@@ -715,10 +718,11 @@ export default function ResonancePlayground({
       </strong>
      </div>)}
     </div>
-    <p className="resonance-economy-warning">Cambiare modello
-     <b> riavvia la prova corrente</b>: Polytroni, Home, saldo e
-     storico ripartono dai valori iniziali. Non puoi scegliere a ogni
-     commissione soltanto il modello più favorevole.</p>
+    <p className="resonance-economy-warning">Puoi cambiare modello
+     <b> senza resettare nulla</b>: domanda, Polytroni, Home, ENERGY,
+     qualità iniziale e storico rimangono identici. La variazione di saldo
+     sarà applicata soltanto quando presenterai la commissione.
+     Lo storico indica quale modello è stato effettivamente utilizzato.</p>
     <p className="resonance-economy-note">Non esistono costi di acquisto,
      di movimento, di Dance o di Evolve. Una perdita si paga con
      ENERGY libera: gli individui conservano tutta la loro energia.</p>
@@ -726,8 +730,9 @@ export default function ResonancePlayground({
      <summary>Storico delle commissioni · {ledger.length}</summary>
      {ledger.length?ledger.slice().reverse().map((entry,index)=>
       <div key={entry.generation+"|"+index}>
-       <span>G{entry.generation} · {fmt(entry.startingQuality)} →
-        {" "}{fmt(entry.finalQuality)}%</span>
+       <span>G{entry.generation} · {entry.model==="current"?"Attuale":
+        entry.model==="threshold"?"Soglia":"Miglioramento"} ·
+        {" "}{fmt(entry.startingQuality)} → {fmt(entry.finalQuality)}%</span>
        <strong className={entry.change<0?"resonance-negative":
         entry.change>0?"resonance-positive":""}>
         {signedEnergy(entry.change)}</strong>
@@ -1076,11 +1081,10 @@ export default function ResonancePlayground({
       <p>Prossima mossa suggerita: manifestazione {difficulty.nextMove.number}
        {" "}in {fromLabel(valid.get(difficulty.nextMove.key)!)}.
        {" "}Qualità prevista {fmt(difficulty.nextMoveQuality??0)}%;
-       {" "}Δ premio {difficulty.nextMoveRewardGain!==null&&
-         difficulty.nextMoveRewardGain>0?"+":""}
-       {difficulty.nextMoveRewardGain} E;
+       {" "}Δ esito nel modello selezionato
+       {" "}{nextMoveEconomicGain===null?"—":signedEnergy(nextMoveEconomicGain)};
        {" "}impegno {difficulty.nextMoveEnergy} E;
-       {" "}resa {difficulty.nextMoveYield?.toFixed(2)} E/E.</p>
+       {" "}resa marginale {nextMoveEconomicYield?.toFixed(2)??"—"} E/E.</p>
       <button type="button" onClick={suggest}
        disabled={occupiedEnergy+resonanceEnergy(difficulty.nextMove.number)>treasury}>
        Prepara la mossa suggerita</button>
@@ -1093,6 +1097,7 @@ export default function ResonancePlayground({
      <ResonanceEconomicsPanel section="strategies"
       report={difficulty} selectedId={selectedScenarioId}
       layout={layout} mode={economyMode} baselineQuality={baselineQuality}
+      treasury={treasury} committedEnergy={occupiedEnergy}
       showPlan={showPlan} onSelect={id=>{
        setSelectedScenarioId(id);setShowPlan(true);
       }}
@@ -1103,6 +1108,7 @@ export default function ResonancePlayground({
      <ResonanceEconomicsPanel section="frontier"
       report={difficulty} selectedId={selectedScenarioId}
       layout={layout} mode={economyMode} baselineQuality={baselineQuality}
+      treasury={treasury} committedEnergy={occupiedEnergy}
       showPlan={showPlan} onSelect={id=>{
        setSelectedScenarioId(id);setShowPlan(true);
       }}
@@ -1113,6 +1119,7 @@ export default function ResonancePlayground({
      <ResonanceEconomicsPanel section="risks"
       report={difficulty} selectedId={selectedScenarioId}
       layout={layout} mode={economyMode} baselineQuality={baselineQuality}
+      treasury={treasury} committedEnergy={occupiedEnergy}
       showPlan={showPlan} onSelect={id=>{
        setSelectedScenarioId(id);setShowPlan(true);
       }}
