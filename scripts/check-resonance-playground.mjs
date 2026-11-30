@@ -503,6 +503,31 @@ try{
  assert.equal(relative.worstRelocation.rewardChange,
   economy.commissionEnergyChange(layout,"improvement",35,50)-
   economy.commissionEnergyChange(layout,"improvement",40,50));
+ // Regression from production: immediately after "Conferma piazzamento",
+ // the React render may still hold the previous worker's difficulty report
+ // (samples sized for the old board). Reusing them with the new reserved
+ // ENERGY previously threw "Invalid Resonance treasury, commitment or change"
+ // and destroyed the entire Playground.
+ const stale=economicRisk.inspectEconomicRisks(
+  layout,fakeRisk,"threshold",50,15,12);
+ assert.equal(stale.sampledPlacements,0,
+  "No previous-board candidate is affordable after the new placement");
+ assert.equal(stale.worstPlacement,null);
+ assert.equal(stale.negativeSettlementPlacements,0);
+ assert.equal(stale.sampledRelocations,1);
+ // Mixed fresh/stale samples: only valid additional reservations count.
+ const mixed=economicRisk.inspectEconomicRisks(
+  layout,{...fakeRisk,
+   placementSamples:[
+    {...fakeRisk.placementSamples[0],energy:2},
+    {...fakeRisk.placementSamples[1],energy:6},
+    {...fakeRisk.placementSamples[2],energy:4}
+   ]
+  },"improvement",50,15,12);
+ assert.equal(mixed.sampledPlacements,1);
+ assert.equal(mixed.worstPlacement?.energy,2);
+ assert.equal(mixed.worseningQualityPlacements,0);
+
 
  const withPawns=d.analyzeResonanceDifficulty(layout,22,{reach:2},[same,pair]);
  assert(withPawns.placementRisk.relocationsSampled>0);
@@ -636,6 +661,11 @@ try{
   !modeSwitch.includes("setLedger")&&
   !modeSwitch.includes("onEvolve"),
   "Switching settlement modes must preserve the identical response, baseline, ledger and ENERGY");
+ assert(ui.includes("difficultySnapshot?.signature===analysisSignature")&&
+  ui.includes("requestKey,budget:plannerBudget,settings,pawns")&&
+  ui.includes("setDifficultySnapshot({signature:analysisSignature,report:e.data.result})")&&
+  ui.includes("setDifficultySnapshot(null)"),
+  "The analyzer must not render stale worker samples after confirming a Polytron");
  assert(ui.includes("stessa domanda, risposta, ENERGY e storico")&&
   ui.includes("nextMoveEconomicGain")&&
   ui.includes("commissionEnergyChange(layout,economyMode,")&&
