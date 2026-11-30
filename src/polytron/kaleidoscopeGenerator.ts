@@ -33,7 +33,10 @@ export type KaleidoLayout={
  params:KaleidoParams;cells:KaleidoPoint[];
  tiles:KaleidoTile[];edges:KaleidoEdge[];
  symmetryOrbits:number;usedManifestations:number;
- totalIntrinsicEnergy:number
+ totalIntrinsicEnergy:number;
+ /** Heritage of decorative links: a grammar switch changes the future
+  * mutation bias, never the existing drawing in the same Evolve. */
+ visualFamily?:KaleidoFamily
 };
 export type KaleidoOrbit={id:string;cells:KaleidoPoint[];transforms:Map<string,{
  rotation:number;mirrored:boolean
@@ -240,5 +243,63 @@ export function generateKaleidoscope(
   symmetryOrbits:orbits.length,
   usedManifestations:new Set(tiles.map(t=>t.number)).size,
   totalIntrinsicEnergy:tiles.reduce((sum,t)=>sum+intrinsicEnergy(t.number,0),0)
+ };
+}
+
+/**
+ * Rebuild a previously composed state WITHOUT calling the Genesis generator.
+ * Used only by the optional one-operation evolution engine. This keeps all
+ * existing tile DNA, palette, location and orientation unless a mutation
+ * explicitly supplies different attributes.
+ *
+ * Passing preserved edges retains the historical graph through semantic
+ * grammar/symmetry changes. New orbit insertion can append local edges.
+ */
+export function kaleidoRebuildLayout(
+ params:KaleidoParams,source:readonly KaleidoTile[],
+ options?:{edges?:readonly KaleidoEdge[];visualFamily?:KaleidoFamily}
+):KaleidoLayout{
+ validateParams(params);
+ const points=kaleidoPoints(params.radius);
+ const pointsByKey=new Map(points.filter(p=>p.ring>0).map(p=>[p.key,p]));
+ const groups=kaleidoOrbits(points,params.symmetry).filter(o=>o.ring>0);
+ const orbitByKey=new Map(groups.flatMap(o=>o.cells.map(c=>[c.key,o.id] as const)));
+ const unique=new Set<string>();
+ const tiles:KaleidoTile[]=source.map(tile=>{
+  const canonical=pointsByKey.get(tile.key);
+  if(!canonical||unique.has(tile.key))throw Error("Invalid atomic Kaleidoscope cell");
+  if(!Number.isSafeInteger(tile.number)||tile.number<1||
+   !Number.isInteger(tile.paletteRow)||tile.paletteRow<0||tile.paletteRow>=12||
+   !Number.isInteger(tile.paletteCol)||tile.paletteCol<0||tile.paletteCol>=12||
+   !Number.isFinite(tile.angle)||typeof tile.mirrored!=="boolean")
+   throw Error("Invalid atomic Kaleidoscope tile attributes");
+  unique.add(tile.key);
+  return {...tile,...canonical,orbit:orbitByKey.get(tile.key)!,
+   dna:dnaFromPolitronNumber(tile.number)};
+ });
+ const byKey=new Map(tiles.map(t=>[t.key,t]));
+ for(const orbit of groups){
+  const present=orbit.cells.map(c=>byKey.get(c.key));
+  if(!present.some(Boolean))continue;
+  if(present.some(t=>!t))throw Error("Atomic evolution broke an orbit");
+  const [first]=present as KaleidoTile[];
+  if(present.some(t=>t!.number!==first.number||
+   t!.paletteRow!==first.paletteRow||t!.paletteCol!==first.paletteCol))
+   throw Error("Atomic evolution broke orbital attributes");
+ }
+ tiles.sort((a,b)=>a.ring-b.ring||a.idx-b.idx);
+ const edges=options?.edges?
+  options.edges.map(e=>({...e})):
+  makeEdges(points,tiles,params.family);
+ const validLinks=new Set(["0,0",...tiles.map(t=>t.key)]);
+ if(edges.some(e=>!validLinks.has(e.from)||!validLinks.has(e.to)))
+  throw Error("Atomic evolution has an orphaned graph link");
+ return {
+  params:{...params},cells:points,tiles,edges,
+  symmetryOrbits:groups.length,
+  usedManifestations:new Set(tiles.map(t=>t.number)).size,
+  totalIntrinsicEnergy:tiles.reduce((sum,t)=>
+   sum+intrinsicEnergy(t.number,0),0),
+  visualFamily:options?.visualFamily??params.family
  };
 }
