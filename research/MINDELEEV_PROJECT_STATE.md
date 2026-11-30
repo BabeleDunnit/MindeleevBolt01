@@ -115,6 +115,19 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### Bugfix: crash su «Conferma piazzamento» dopo Analyzer economie — 30 novembre 2026
+
+**Segnalazione dell'autore:** confermando il piazzamento di un Polytrone nella modalità Resonance Playground, l'app mostrava «Uncaught Error: Invalid Resonance treasury, commitment or change» e cessava di funzionare.
+
+**Causa nel codice:** il Difficulty Analyzer calcola i campioni in un Web Worker asincrono. Immediatamente dopo un piazzamento, React può renderizzare una plancia con più energia impegnata mentre conserva per un fotogramma il vecchio report, campionato per la plancia precedente. `inspectEconomicRisks` sommava l'energia del nuovo stato ai costi dei vecchi campioni, poi chiamava `planResonanceSettlement` con energia impegnata superiore al saldo, generando un'eccezione non gestita **durante il render**. Questo non significa che l'utente avesse realmente superato il budget.
+
+**Correzione** nel ramo [experiment/kaleidoscope-radius](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius):
+- [ResonancePlayground.tsx](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/src/experiments/ResonancePlayground.tsx): il risultato del worker ora è associato a una firma esatta degli input di analisi (domanda/generazione, budget, settings, Polytroni). Il report è utilizzato/renderizzato solo quando la firma corrisponde a quella degli input **correnti**; gli esiti di vecchi worker non possono essere combinati con nuovi piazzamenti.
+- [resonanceEconomicRisk.ts](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/src/polytron/resonanceEconomicRisk.ts): difesa aggiuntiva. Se un campione di piazzamento non può essere effettuato, perché energia già impegnata più energia del campione supera il saldo, il campione viene **ignorato** invece di richiedere una settlement con parametri invalidi; contatori e denominatori dei campioni validi restano coerenti.
+- [check-resonance-playground.mjs](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/scripts/check-resonance-playground.mjs): regressione che costruisce un vecchio report con candidati originariamente validi, quindi simula la conferma di un Polytrone che occupa quasi tutto il budget: nessuna eccezione e nessun candidato non collocabile contato come valido. Test UI sulle firme dei worker.
+
+**Invarianti:** non cambia il budget, la capacità occupata, il costo intrinseco dei Polytroni, le regole di piazzamento, la baseline post-Dance, il generatore artistico, il valutatore di qualità, i tre modelli economici né il meccanismo della Dance. [Workflow di verifica](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46453836063); richiedere verifica funzionale anche nel browser dell'autore.
+
 ### Miglioramento comparazione delle tre economie — 30 novembre 2026
 
 **Due osservazioni dell'autore:** (1) cambiare modello economico non deve resettare il Mutatron, poiché lo scopo del laboratorio è valutare la **stessa risposta** sotto tre formule; (2) il pannello **Difficulty Analyzer · Rischi e mosse sfavorevoli** mostrava ancora i contatori e gli esempi calcolati con la vecchia `resonanceReward`, dunque non rifletteva realmente la selezione del dropdown.
@@ -210,6 +223,10 @@ La presenza di un'ipotesi in una sessione storica **non** implica che sia approv
 A fine sessione significativa aggiornare il documento (tramite PR, rispettando le protezioni di `main`) con: data, branch e commit effettivo, cambiamenti realizzati, test e simulazioni eseguiti, decisioni dell'autore, limiti aperti e prossimo esperimento. Non trasformarlo in una trascrizione completa: per la storia usare gli altri documenti.
 
 ### Changelog
+
+- **2026-11-30 (crash dopo piazzamento)** — Evitato crash della vista Rischi quando gli input React aggiornati si sovrappongono a un vecchio report del worker; firmati i risultati di analisi e filtrati i campioni non più collocabili. Nessuna modifica alle regole energetiche o al valutatore.
+
+
 
 - **2026-11-30 (confronto economie senza reset)** — Cambiare Attuale/Soglia/Miglioramento conserva la risposta e il saldo; gli esempi/counters del Difficulty Analyzer Rischi mostrano i risultati del modello attivo, distinguendo gli indicatori di qualità invarianti. Ricalcolo locale dei campioni, senza rifare il solver.
 
