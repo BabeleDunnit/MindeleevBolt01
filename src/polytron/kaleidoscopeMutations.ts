@@ -1,0 +1,454 @@
+/**
+ * Atomic Kaleidoscope evolution: exactly ONE semantic operation per Evolve.
+ *
+ * Genesis is still the untouched artistic generator. Unlike the legacy
+ * generation-dependent redraw, each mutation inherits the actual complete
+ * previous composition. Symmetry acts on occupied sets and tile attributes;
+ * tile internal chirality/orientation is inherited, not forcibly redrawn.
+ *
+ * An atomic edit costs one in the structural edit graph. This is separate
+ * from perceptual magnitude (one orbit can contain many symmetric cells).
+ */
+import {
+ KALEIDOSCOPE_FAMILIES,KALEIDOSCOPE_MAX_RADIUS,
+ kaleidoOrbits,kaleidoPoints,kaleidoRebuildLayout,
+ type KaleidoFamily,type KaleidoLayout,type KaleidoSymmetry,
+ type KaleidoTile,type KaleidoOrbit,type KaleidoParams
+} from "@/polytron/kaleidoscopeGenerator";
+import {rcRing} from "@/polytron/rc01Board";
+import {groupOf,periodOf} from "@/polytron/mindeleevLife";
+
+export const KALEIDO_ATOMIC_KINDS=[
+ "palette","period","group","orbit","radius","symmetry","grammar"
+] as const;
+export type KaleidoAtomicKind=(typeof KALEIDO_ATOMIC_KINDS)[number];
+export type KaleidoEvolutionMode="artistic"|"atomic";
+export type KaleidoAtomicCommand=
+ | {kind:"palette";row:number;col:number;axis:"source"|"destination";delta:-1|1}
+ | {kind:"period"|"group";number:number;delta:-1|1}
+ | {kind:"orbit";orbitId:string;action:"add"|"remove"}
+ | {kind:"radius";delta:-1|1}
+ | {kind:"symmetry";to:KaleidoSymmetry}
+ | {kind:"grammar";to:KaleidoFamily};
+export type KaleidoMutationRecord={
+ generation:number;kind:KaleidoAtomicKind;
+ label:string;detail:string;affectedTiles:number;
+ /** Every recorded step is verified as one atomic edit. */
+ distance:1;
+ fromSignature:string;toSignature:string;
+};
+export type KaleidoMutationResult={
+ layout:KaleidoLayout;mutation:KaleidoMutationRecord
+};
+
+const SYMMETRY_ADJACENCY:Record<KaleidoSymmetry,readonly KaleidoSymmetry[]>={
+ D6:["C6"],C6:["D6","C3","C2"],C3:["C6"],C2:["C6"]
+};
+const KINDS_WEIGHT:Record<KaleidoAtomicKind,number>={
+ palette:5,period:4,group:4,orbit:5,radius:1,symmetry:2,grammar:2
+};
+const hexDistance=(a:{q:number;r:number},b:{q:number;r:number})=>
+ rcRing(a.q-b.q,a.r-b.r);
+const stateTile=(tile:KaleidoTile)=>
+ [tile.key,tile.number,tile.paletteRow,tile.paletteCol,
+  tile.angle,tile.mirrored].join(":");
+/** Fingerprints ignore generation and transient orbit labels. */
+export function kaleidoStateSignature(layout:KaleidoLayout){
+ return [layout.params.seed,layout.params.radius,layout.params.family,
+  layout.params.symmetry,
+  ...[...layout.tiles].sort((a,b)=>a.key.localeCompare(b.key)).map(stateTile)
+ ].join("|");
+}
+function attributesEqual(a:KaleidoTile,b:KaleidoTile){
+ return a.number===b.number&&a.paletteRow===b.paletteRow&&
+  a.paletteCol===b.paletteCol&&a.angle===b.angle&&
+  a.mirrored===b.mirrored;
+}
+function appearanceEqual(a:KaleidoLayout,b:KaleidoLayout){
+ const old=new Map(a.tiles.map(t=>[t.key,t]));
+ return old.size===b.tiles.length&&b.tiles.every(t=>{
+  const before=old.get(t.key);
+  return before&&attributesEqual(before,t);
+ });
+}
+/** Only direct containment steps of the currently supported cyclic groups. */
+export function kaleidoAdjacentSymmetries(sym:KaleidoSymmetry){
+ return SYMMETRY_ADJACENCY[sym];
+}
+/**
+ * Can the existing occupied pattern and tile attributes satisfy the stronger
+ * target symmetry with absolutely no tile modifications? The internal 3D
+ * orientation/chirality is independent of the semantic orbit invariant.
+ */
+export function kaleidoCanAdoptSymmetry(
+ layout:KaleidoLayout,next:KaleidoSymmetry
+):boolean{
+ if(next===layout.params.symmetry)return true;
+ const previous=new Map(layout.tiles.map(t=>[t.key,t]));
+ const orbits=kaleidoOrbits(layout.cells,next).filter(o=>o.ring>0);
+ return orbits.every(orbit=>{
+  const members=orbit.cells.map(c=>previous.get(c.key));
+  if(!members.some(Boolean))return true;
+  if(members.some(t=>!t))return false;
+  const first=members[0]!;
+  return members.every(t=>t!.number===first.number&&
+   t!.paletteRow===first.paletteRow&&t!.paletteCol===first.paletteCol);
+ });
+}
+function mutationOrbits(layout:KaleidoLayout){
+ return kaleidoOrbits(layout.cells,layout.params.symmetry)
+  .filter(orbit=>orbit.ring>0);
+}
+function availablePaletteCommands(layout:KaleidoLayout):
+ KaleidoAtomicCommand[]{
+ const colors=new Map(layout.tiles.map(t=>[
+  t.paletteRow+","+t.paletteCol,
+  {row:t.paletteRow,col:t.paletteCol}
+ ] as const));
+ const result:KaleidoAtomicCommand[]=[];
+ for(const color of colors.values())for(const axis of
+  ["source","destination"] as const)for(const delta of [-1,1] as const){
+  const row=color.row+(axis==="source"?delta:0);
+  const col=color.col+(axis==="destination"?delta:0);
+  if(row<0||row>=12||col<0||col>=12||colors.has(row+","+col))
+   continue; // Avoid merging classes: every edit remains reversible.
+  result.push({kind:"palette",...color,axis,delta});
+ }
+ return result;
+}
+function availableNumberCommands(layout:KaleidoLayout):
+ KaleidoAtomicCommand[]{
+ const numbers=new Set(layout.tiles.map(t=>t.number));
+ const result:KaleidoAtomicCommand[]=[];
+ for(const number of numbers){
+  for(const delta of [-1,1] as const){
+   const toPeriod=number+delta*5;
+   if(toPeriod>=1&&Number.isSafeInteger(toPeriod)&&!numbers.has(toPeriod))
+    result.push({kind:"period",number,delta});
+   const group=groupOf(number);
+   const toGroup=number+delta;
+   if(group+delta>=1&&group+delta<=5&&
+    !numbers.has(toGroup))
+    result.push({kind:"group",number,delta});
+  }
+ }
+ return result;
+}
+/**
+ * Enumerates valid one-edit candidates without materializing successor
+ * layouts, so it remains fast even at maximum radius.
+ */
+export function kaleidoAtomicCandidates(
+ layout:KaleidoLayout,playerKeys:readonly string[]=[]
+):KaleidoAtomicCommand[]{
+ const result:KaleidoAtomicCommand[]=[
+  ...availablePaletteCommands(layout),...availableNumberCommands(layout)
+ ];
+ const occupied=new Set(layout.tiles.map(t=>t.key));
+ const playerOccupied=new Set(playerKeys);
+ const orbits=mutationOrbits(layout);
+ for(const orbit of orbits){
+  if(occupied.has(orbit.cells[0].key)){
+   // Preserve the artistic nucleus of the request: no empty states.
+   if(layout.tiles.length>orbit.cells.length)
+    result.push({kind:"orbit",orbitId:orbit.id,action:"remove"});
+  }else result.push({kind:"orbit",orbitId:orbit.id,action:"add"});
+ }
+ const radius=layout.params.radius;
+ if(radius<KALEIDOSCOPE_MAX_RADIUS)
+  result.push({kind:"radius",delta:1});
+ if(radius>1&&layout.cells.filter(c=>c.ring===radius).every(c=>
+  !occupied.has(c.key)&&!playerOccupied.has(c.key)))
+  result.push({kind:"radius",delta:-1});
+ for(const to of kaleidoAdjacentSymmetries(layout.params.symmetry))
+  if(kaleidoCanAdoptSymmetry(layout,to))
+   result.push({kind:"symmetry",to});
+ for(const to of KALEIDOSCOPE_FAMILIES)
+  if(to!==layout.params.family)result.push({kind:"grammar",to});
+ return result;
+}
+function sameCommand(a:KaleidoAtomicCommand,b:KaleidoAtomicCommand){
+ return JSON.stringify(a)===JSON.stringify(b);
+}
+function newOrbitTiles(layout:KaleidoLayout,orbit:KaleidoOrbit){
+ // Match a nearby existing motif, retaining the artistic compositional
+ // lineage instead of injecting unrelated random palette/manifestation.
+ const source=[...layout.tiles].sort((a,b)=>
+  hexDistance(a,orbit.cells[0])-hexDistance(b,orbit.cells[0])||
+  a.ring-b.ring||a.key.localeCompare(b.key))[0];
+ if(!source)throw Error("Cannot grow an empty Kaleidoscope");
+ return orbit.cells.map(cell=>{
+  const transform=orbit.transforms.get(cell.key)!;
+  return {...cell,orbit:orbit.id,number:source.number,
+   dna:source.dna,paletteRow:source.paletteRow,
+   paletteCol:source.paletteCol,
+   angle:-transform.rotation*Math.PI/3,mirrored:transform.mirrored};
+ });
+}
+const clone=(t:KaleidoTile)=>({...t});
+/** Applies a chosen semantic edit, then independently verifies d=1. */
+export function applyKaleidoAtomicMutation(
+ layout:KaleidoLayout,command:KaleidoAtomicCommand,
+ playerKeys:readonly string[]=[]
+):KaleidoMutationResult{
+ if(!kaleidoAtomicCandidates(layout,playerKeys).some(c=>sameCommand(c,command)))
+  throw Error("Atomic mutation is unavailable for the current composition");
+ const params:KaleidoParams={
+  ...layout.params,generation:layout.params.generation+1
+ };
+ let tiles=layout.tiles.map(clone);
+ let edges=layout.edges.map(e=>({...e}));
+ const heritage=layout.visualFamily??layout.params.family;
+ let label="",detail="",affectedTiles=0;
+ switch(command.kind){
+  case "palette":{
+   const nextRow=command.row+(command.axis==="source"?command.delta:0);
+   const nextCol=command.col+(command.axis==="destination"?command.delta:0);
+   tiles=tiles.map(t=>{
+    if(t.paletteRow!==command.row||t.paletteCol!==command.col)return t;
+    affectedTiles++;
+    return {...t,paletteRow:nextRow,paletteCol:nextCol};
+   });
+   label="Palette "+(command.axis==="source"?"iniziale":"finale")+
+    " "+(command.delta>0?"+1":"−1");
+   detail="("+command.row+","+command.col+") → ("+
+    nextRow+","+nextCol+") · "+affectedTiles+" tile con la stessa palette";
+   break;
+  }
+  case "period":
+  case "group":{
+   const next=command.number+command.delta*(command.kind==="period"?5:1);
+   tiles=tiles.map(t=>{
+    if(t.number!==command.number)return t;
+    affectedTiles++;
+    return {...t,number:next};
+   });
+   label=(command.kind==="period"?"Periodo ":"Gruppo ")+
+    (command.delta>0?"+1":"−1");
+   detail="#"+command.number+" → #"+next+
+    " · "+affectedTiles+" tile con lo stesso numero polytronico";
+   break;
+  }
+  case "orbit":{
+   const orbit=mutationOrbits(layout).find(o=>o.id===command.orbitId)!;
+   affectedTiles=orbit.cells.length;
+   const cellSet=new Set(orbit.cells.map(c=>c.key));
+   if(command.action==="add"){
+    const inserted=newOrbitTiles(layout,orbit);
+    tiles=[...tiles,...inserted];
+    const hypothetical=kaleidoRebuildLayout(params,tiles);
+    const added=hypothetical.edges.filter(e=>
+     cellSet.has(e.from)||cellSet.has(e.to));
+    const seen=new Set(edges.map(e=>e.from+"|"+e.to));
+    for(const edge of added){
+     const key=edge.from+"|"+edge.to;
+     if(!seen.has(key)){seen.add(key);edges.push(edge);}
+    }
+   }else{
+    tiles=tiles.filter(t=>!cellSet.has(t.key));
+    edges=edges.filter(e=>!cellSet.has(e.from)&&!cellSet.has(e.to));
+   }
+   label=command.action==="add"?"Nasce un'orbita":"Scompare un'orbita";
+   detail=affectedTiles+" tile · anello "+orbit.ring+
+    " · simmetria "+layout.params.symmetry;
+   break;
+  }
+  case "radius":{
+   params.radius+=command.delta;
+   label="Raggio "+(command.delta>0?"+1":"−1");
+   detail="Da "+layout.params.radius+" a "+params.radius+
+    " anelli; nessun tile preesistente modificato";
+   break;
+  }
+  case "symmetry":{
+   const from=params.symmetry;
+   params.symmetry=command.to;
+   label="Simmetria "+from+" → "+command.to;
+   detail="Cambiano soltanto i vincoli delle mutazioni future; "+
+    "tile e collegamenti invariati";
+   break;
+  }
+  case "grammar":{
+   const from=params.family;
+   params.family=command.to;
+   label="Grammatica "+from+" → "+command.to;
+   detail="Cambia la tendenza delle mutazioni future; "+
+    "composizione e collegamenti invariati";
+   break;
+  }
+ }
+ const next=kaleidoRebuildLayout(params,tiles,{edges,visualFamily:heritage});
+ const witness=describeKaleidoAtomicDifference(layout,next);
+ if(!witness||witness.kind!==command.kind)
+  throw Error("Invalid atomic evolution: distance must be exactly one");
+ return {
+  layout:next,
+  mutation:{
+   generation:next.params.generation,kind:command.kind,label,detail,
+   affectedTiles,distance:1,fromSignature:kaleidoStateSignature(layout),
+   toSignature:kaleidoStateSignature(next)
+  }
+ };
+}
+function orbitDeltaIsAtomic(
+ layout:KaleidoLayout,added:readonly string[]
+){
+ const active=kaleidoOrbits(layout.cells,layout.params.symmetry)
+  .filter(o=>o.ring>0);
+ const actual=[...added].sort().join("|");
+ return active.some(o=>o.cells.map(c=>c.key).sort().join("|")===actual);
+}
+function edgesIdentical(a:KaleidoLayout,b:KaleidoLayout){
+ return JSON.stringify(a.edges)===JSON.stringify(b.edges);
+}
+export type KaleidoAtomicWitness={
+ kind:KaleidoAtomicKind;affectedTiles:number
+};
+/**
+ * Independent, event-free one-edit check, comparable to Levenshtein's
+ * "distance 1" criterion. For arbitrary non-neighbour states, this
+ * returns null rather than pretending to solve the full shortest path.
+ */
+export function describeKaleidoAtomicDifference(
+ before:KaleidoLayout,after:KaleidoLayout
+):KaleidoAtomicWitness|null{
+ if(before.params.seed!==after.params.seed||
+  before.params.generation+1!==after.params.generation)
+  return null;
+ const a=before.params,b=after.params;
+ const byBefore=new Map(before.tiles.map(t=>[t.key,t]));
+ const byAfter=new Map(after.tiles.map(t=>[t.key,t]));
+ const removed=before.tiles.filter(t=>!byAfter.has(t.key));
+ const added=after.tiles.filter(t=>!byBefore.has(t.key));
+ const retained=before.tiles.filter(t=>byAfter.has(t.key));
+ const edited=retained.filter(t=>!attributesEqual(t,byAfter.get(t.key)!));
+ const changedParams=[
+  a.radius!==b.radius?"radius":null,
+  a.family!==b.family?"grammar":null,
+  a.symmetry!==b.symmetry?"symmetry":null
+ ].filter(Boolean);
+ if(changedParams.length>1)return null;
+ if(changedParams.length){
+  if(added.length||removed.length||edited.length||
+   !appearanceEqual(before,after)||!edgesIdentical(before,after))
+   return null;
+  switch(changedParams[0]){
+   case "radius":
+    if(Math.abs(a.radius-b.radius)!==1)return null;
+    return {kind:"radius",affectedTiles:0};
+   case "grammar":
+    if(!KALEIDOSCOPE_FAMILIES.includes(b.family))return null;
+    return {kind:"grammar",affectedTiles:0};
+   case "symmetry":
+    if(!kaleidoAdjacentSymmetries(a.symmetry).includes(b.symmetry)||
+     !kaleidoCanAdoptSymmetry(before,b.symmetry))return null;
+    return {kind:"symmetry",affectedTiles:0};
+  }
+ }
+ if(added.length&&removed.length)return null;
+ if(added.length||removed.length){
+  if(edited.length||a.radius!==b.radius||a.family!==b.family||
+   a.symmetry!==b.symmetry)return null;
+  if(removed.length){
+   if(after.tiles.length===0||!orbitDeltaIsAtomic(before,
+    removed.map(t=>t.key)))return null;
+   return {kind:"orbit",affectedTiles:removed.length};
+  }
+  if(!orbitDeltaIsAtomic(after,added.map(t=>t.key)))return null;
+  const first=added[0];
+  if(added.some(t=>t.number!==first.number||
+   t.paletteRow!==first.paletteRow||t.paletteCol!==first.paletteCol))
+   return null;
+  return {kind:"orbit",affectedTiles:added.length};
+ }
+ if(!edited.length)return null;
+ if(edited.some(t=>t.angle!==byAfter.get(t.key)!.angle||
+  t.mirrored!==byAfter.get(t.key)!.mirrored))return null;
+ // Exactly one full palette equivalence class moves one endpoint by ±1.
+ const first=edited[0],target=byAfter.get(first.key)!;
+ const movedColor=first.paletteRow!==target.paletteRow||
+  first.paletteCol!==target.paletteCol;
+ if(movedColor){
+  if(edited.some(t=>t.number!==byAfter.get(t.key)!.number))return null;
+  const deltaRow=target.paletteRow-first.paletteRow;
+  const deltaCol=target.paletteCol-first.paletteCol;
+  if((Math.abs(deltaRow)===1&&deltaCol===0)||
+   (Math.abs(deltaCol)===1&&deltaRow===0)){
+   const sameClass=before.tiles.filter(t=>
+    t.paletteRow===first.paletteRow&&t.paletteCol===first.paletteCol);
+   if(sameClass.length===edited.length&&edited.every(t=>
+    t.paletteRow===first.paletteRow&&t.paletteCol===first.paletteCol&&
+    byAfter.get(t.key)!.paletteRow===target.paletteRow&&
+    byAfter.get(t.key)!.paletteCol===target.paletteCol))
+    return {kind:"palette",affectedTiles:edited.length};
+  }
+  return null;
+ }
+ // A period or group edit modifies every tile sharing the same number,
+ // without changing palette, geometry or any other Polytron class.
+ const numberDelta=target.number-first.number;
+ if(numberDelta!==5&&numberDelta!==-5&&
+  numberDelta!==1&&numberDelta!==-1)return null;
+ const isPeriod=Math.abs(numberDelta)===5;
+ if(isPeriod?groupOf(target.number)!==groupOf(first.number):
+  periodOf(target.number)!==periodOf(first.number))return null;
+ const sameClass=before.tiles.filter(t=>t.number===first.number);
+ if(sameClass.length!==edited.length||edited.some(t=>
+  t.number!==first.number||
+  byAfter.get(t.key)!.number!==target.number||
+  t.paletteRow!==byAfter.get(t.key)!.paletteRow||
+  t.paletteCol!==byAfter.get(t.key)!.paletteCol))return null;
+ return {kind:isPeriod?"period":"group",affectedTiles:edited.length};
+}
+export function kaleidoAtomicEditDistance(
+ before:KaleidoLayout,after:KaleidoLayout
+):0|1|null{
+ if(kaleidoStateSignature(before)===kaleidoStateSignature(after))
+  return 0;
+ return describeKaleidoAtomicDifference(before,after)?1:null;
+}
+function hashWord(input:string){
+ let h=2166136261;
+ for(const c of input)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
+ return h;
+}
+/**
+ * One deterministic operation. All seven classes remain eligible if legal.
+ * The weights favor visible local changes over metadata-only transitions,
+ * without looking at the response-quality scorer.
+ */
+export function evolveKaleidoscopeAtomically(
+ layout:KaleidoLayout,options?:{
+  playerKeys?:readonly string[];
+  previousMutation?:KaleidoMutationRecord|null
+ }
+):KaleidoMutationResult{
+ const playerKeys=options?.playerKeys??[];
+ const commands=kaleidoAtomicCandidates(layout,playerKeys);
+ if(!commands.length)throw Error("Kaleidoscope has no legal atomic edits");
+ const kinds=KALEIDO_ATOMIC_KINDS.filter(k=>
+  commands.some(c=>c.kind===k));
+ const seed=layout.params.seed+"|"+layout.params.generation+"|"+
+  kaleidoStateSignature(layout);
+ const total=kinds.reduce((s,k)=>s+KINDS_WEIGHT[k],0);
+ let roll=hashWord(seed+"|kind")%total;
+ let chosenKind:KaleidoAtomicKind=kinds[0];
+ for(const kind of kinds){
+  roll-=KINDS_WEIGHT[kind];
+  if(roll<0){chosenKind=kind;break;}
+ }
+ let subset=commands.filter(c=>c.kind===chosenKind);
+ // Avoid immediately undoing the previous mutation when there are options.
+ // Keep this heuristic purely geometric/semantic, not an aesthetic scorer.
+ if(options?.previousMutation&&subset.length>1){
+  const previous=options.previousMutation;
+  if(previous.kind===chosenKind){
+   const others=subset.filter(c=>!previous.detail.includes(
+    c.kind==="orbit"?c.orbitId:c.kind==="grammar"?c.to:
+    c.kind==="symmetry"?c.to:"\u0000"));
+   if(others.length)subset=others;
+  }
+ }
+ const chosen=subset[hashWord(seed+"|choice")%subset.length];
+ return applyKaleidoAtomicMutation(layout,chosen,playerKeys);
+}
