@@ -13,7 +13,7 @@ async function load(path,name){
  return import(pathToFileURL(outfile).href);
 }
 try{
- const [k,r,d,names,numbers,dance,calibration,review,reviewStorage,explorer,explorerArchive,economy]=await Promise.all([
+ const [k,r,d,names,numbers,dance,calibration,review,reviewStorage,explorer,explorerArchive,economy,economicRisk]=await Promise.all([
   load("src/polytron/kaleidoscopeGenerator.ts","generator"),
   load("src/polytron/resonanceField.ts","resonance"),
   load("src/polytron/resonanceDifficulty.ts","difficulty"),
@@ -25,7 +25,8 @@ try{
   load("src/polytron/resonanceReviewStorage.ts","review-storage"),
   load("src/polytron/resonanceCompositionExplorer.ts","explorer"),
   load("src/polytron/resonanceExplorerArchive.ts","explorer-archive"),
-  load("src/polytron/resonanceEconomyModels.ts","commission-economy")
+  load("src/polytron/resonanceEconomyModels.ts","commission-economy"),
+  load("src/polytron/resonanceEconomicRisk.ts","economic-risk")
  ]);
  // Calibration presets are ordinary generator recipes; baseline counts
  // and placement availability must not drift when the game evolves.
@@ -435,6 +436,74 @@ try{
  assert(risk.worseningPlacements>=0&&
   risk.worseningPlacements<=risk.placementsSampled);
  assert.equal(risk.relocationsSampled,0,"Empty board has no relocation");
+
+ assert.equal(risk.placementSamples.length,risk.placementsSampled);
+ assert.equal(risk.relocationSamples.length,risk.relocationsSampled);
+ assert.equal(risk.currentQuality,0,
+  "Initial risk samples record the same zero quality as the board");
+ for(const sample of risk.placementSamples){
+  assert(Number.isFinite(sample.quality));
+  assert.equal(sample.quality,
+   r.scoreResonance(layout,[sample.pawn],{reach:2}).quality);
+ }
+ const riskCurrent=economicRisk.inspectEconomicRisks(
+  layout,risk,"current",35,22,0);
+ assert.equal(riskCurrent.negativeSettlementPlacements,0,
+  "Historical no-penalty model must never cause negative payout");
+ assert.equal(riskCurrent.lowYieldPlacements,risk.lowYieldPlacements,
+  "Current economy reproduces the original low-yield risk statistics");
+ const riskThreshold=economicRisk.inspectEconomicRisks(
+  layout,risk,"threshold",35,22,0);
+ const riskImprovement=economicRisk.inspectEconomicRisks(
+  layout,risk,"improvement",35,22,0);
+ assert.equal(riskThreshold.sampledPlacements,riskCurrent.sampledPlacements);
+ assert.equal(riskImprovement.sampledPlacements,riskCurrent.sampledPlacements);
+ assert.equal(riskThreshold.worseningQualityPlacements,
+  riskCurrent.worseningQualityPlacements,
+  "Changing settlement rules never changes the geometric response");
+ const fakeRisk={
+  currentQuality:40,
+  placementSamples:[
+   {pawn:{key:layout.cells.find(c=>c.ring===1).key,
+    number:1,paletteRow:0,paletteCol:0},
+    energy:5,quality:45,scoreGain:5},
+   {pawn:{key:layout.cells.find(c=>c.ring===2).key,
+    number:1,paletteRow:0,paletteCol:0},
+    energy:5,quality:60,scoreGain:20},
+   {pawn:{key:layout.cells.find(c=>c.ring===2&&c.idx>0).key,
+    number:1,paletteRow:0,paletteCol:0},
+    energy:5,quality:35,scoreGain:-5}
+  ],
+  relocationSamples:[
+   {from:"0,1",to:"1,0",quality:35,scoreChange:-5}
+  ],
+  placementsSampled:3,lowYieldPlacements:0,negligiblePlacements:0,
+  worseningPlacements:1,worstPlacement:null,
+  relocationsSampled:1,worseningRelocations:1,worstRelocation:null
+ };
+ const flat=economicRisk.inspectEconomicRisks(layout,fakeRisk,"current",50,15,10);
+ const gated=economicRisk.inspectEconomicRisks(layout,fakeRisk,"threshold",50,15,10);
+ const relative=economicRisk.inspectEconomicRisks(
+  layout,fakeRisk,"improvement",50,15,10);
+ assert.equal(flat.negativeSettlementPlacements,0);
+ assert(gated.negativeSettlementPlacements>0,
+  "Threshold economy must show penalties for identical response samples");
+ assert(relative.negativeSettlementPlacements>0,
+  "Improvement economy must show penalties relative to post-Dance baseline");
+ assert(gated.unaffordableSettlementPlacements>0,
+  "Samples whose commitments consume free ENERGY cannot pay their penalty");
+ assert.equal(gated.worseningQualityPlacements,
+  relative.worseningQualityPlacements);
+ assert.equal(flat.worseningQualityPlacements,
+  relative.worseningQualityPlacements);
+ assert.equal(gated.worseningQualityRelocations,
+  relative.worseningQualityRelocations);
+ assert.equal(gated.sampledRelocations,1);
+ assert.equal(gated.worstRelocation.scoreChange,-5);
+ assert.equal(relative.worstRelocation.rewardChange,
+  economy.commissionEnergyChange(layout,"improvement",35,50)-
+  economy.commissionEnergyChange(layout,"improvement",40,50));
+
  const withPawns=d.analyzeResonanceDifficulty(layout,22,{reach:2},[same,pair]);
  assert(withPawns.placementRisk.relocationsSampled>0);
  if(withPawns.nextMove){
@@ -549,8 +618,29 @@ try{
  assert(analyzer.includes("commissionEnergyChange(")&&
   analyzer.includes("mode:ResonanceEconomyMode")&&
   analyzer.includes("solver propone ancora le stesse strategie")&&
-  css.includes(".resonance-economy-comparison"),
-  "Difficulty Analyzer must show the active signed model without claiming optimization");
+  css.includes(".resonance-economy-comparison")&&
+  analyzer.includes("inspectEconomicRisks(")&&
+  analyzer.includes("negativeSettlementPlacements")&&
+  analyzer.includes("unaffordableSettlementPlacements")&&
+  analyzer.includes("worseningQualityPlacements")&&
+  analyzer.includes("signedEnergy(risk.worstPlacement.afterChange)")&&
+  analyzer.includes("signedEnergy(risk.worstRelocation.rewardChange)"),
+  "Analyzer must explain active-model monetary loss while separating unchanged quality");
+ const modeSwitch=ui.slice(ui.indexOf("const changeEconomyMode="),
+  ui.indexOf("const selectHint="));
+ assert(modeSwitch.includes("setEconomyMode(mode)")&&
+  !modeSwitch.includes("setTreasury")&&
+  !modeSwitch.includes("setPawns")&&
+  !modeSwitch.includes("setHome")&&
+  !modeSwitch.includes("setBaseline")&&
+  !modeSwitch.includes("setLedger")&&
+  !modeSwitch.includes("onEvolve"),
+  "Switching settlement modes must preserve the identical response, baseline, ledger and ENERGY");
+ assert(ui.includes("stessa domanda, risposta, ENERGY e storico")&&
+  ui.includes("nextMoveEconomicGain")&&
+  ui.includes("commissionEnergyChange(layout,economyMode,")&&
+  ui.includes("treasury={treasury} committedEnergy={occupiedEnergy}"),
+  "Current economy must update the next-move forecast and risk card immediately");
  assert(ui.includes("Risonanza locale")&&ui.includes("Armonia strutturale")&&
   ui.includes("Portata di risonanza")&&ui.includes("visual.graphResults.map"));
  assert(ui.includes("activeHint=candidate?tileByKey.get(candidate.key):undefined")&&
