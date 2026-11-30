@@ -29,7 +29,18 @@ export type PoorPlacement={
 export type PoorRelocation={
  from:string;to:string;scoreChange:number;rewardChange:number
 };
+export type PlacementRiskSample={
+ pawn:ResonancePawn;quality:number;scoreGain:number;energy:number
+};
+export type RelocationRiskSample={
+ from:string;to:string;quality:number;scoreChange:number
+};
 export type PlacementRisk={
+ /** Raw quality values let the UI compare every economy without re-running
+  * the expensive bounded solver, or being biased by its legacy reward. */
+ currentQuality:number;
+ placementSamples:PlacementRiskSample[];
+ relocationSamples:RelocationRiskSample[];
  placementsSampled:number;lowYieldPlacements:number;
  negligiblePlacements:number;worseningPlacements:number;
  worstPlacement:PoorPlacement|null;
@@ -270,8 +281,10 @@ function incompatible(layout:KaleidoLayout,budget:number):ResonancePawn[]{
 }
 /**
  * Sample placements and relocations on the player's existing board.
- * "Bad" means low reward relative to occupied energy, tiny improvement
- * or degradation of the actual geometric score, NOT a monetary loss.
+ * This analysis samples geometry/quality once. The historical reward-based
+ * counters remain for legacy consistency; model-aware monetary loss, yield,
+ * settlement liquidity and next-move analysis are derived from raw samples
+ * by resonanceEconomicRisk.ts for the economy selected by the player.
  */
 function samplePlacementRisks(
  layout:KaleidoLayout,budget:number,
@@ -292,6 +305,8 @@ function samplePlacementRisks(
   1+5*(Math.max(0,Math.min(budget,96)-2))];
  let placementsSampled=0,lowYieldPlacements=0,negligiblePlacements=0,
   worseningPlacements=0;
+ const placementSamples:PlacementRiskSample[]=[];
+ const relocationSamples:RelocationRiskSample[]=[];
  let worstPlacement:PoorPlacement|null=null;
  const maxSamples=Math.min(100,free.length*paletteOptions.length);
  for(let i=0;i<maxSamples;i++){
@@ -303,6 +318,7 @@ function samplePlacementRisks(
   const pawn={key:cell.key,number,paletteRow:row,paletteCol:col};
   const quality=scoreResonance(layout,[...owned,pawn],settings).quality;
   const scoreGain=quality-current;
+  placementSamples.push({pawn,quality,scoreGain,energy});
   const rewardGain=resonanceReward(layout,quality)-currentReward;
   const yieldPerEnergy=rewardGain/energy;
   placementsSampled++;
@@ -319,6 +335,7 @@ function samplePlacementRisks(
    const trial=owned.map(p=>p.key===pawn.key?{...p,key:cell.key}:p);
    const quality=scoreResonance(layout,trial,settings).quality;
    const scoreChange=quality-current;
+   relocationSamples.push({from:pawn.key,to:cell.key,quality,scoreChange});
    const rewardChange=resonanceReward(layout,quality)-currentReward;
    relocationsSampled++;
    if(scoreChange<-.01)worseningRelocations++;
@@ -326,7 +343,8 @@ function samplePlacementRisks(
     worstRelocation={from:pawn.key,to:cell.key,scoreChange,rewardChange};
   }
  }
- return {placementsSampled,lowYieldPlacements,negligiblePlacements,
+ return {currentQuality:current,placementSamples,relocationSamples,
+  placementsSampled,lowYieldPlacements,negligiblePlacements,
   worseningPlacements,worstPlacement,relocationsSampled,
   worseningRelocations,worstRelocation};
 }
