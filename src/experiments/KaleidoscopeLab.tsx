@@ -372,7 +372,7 @@ export default function KaleidoscopeLab(){
      </label>
     </section>
     <section className="kaleido-actions">
-     <button className="kaleido-evolve" onClick={evolve}>
+     <button className="kaleido-evolve" onClick={()=>evolve()}>
       ✳ Evolve <small>{evolutionMode==="atomic"?
        "→ una mutazione · G"+(generation+1):
        "→ generazione "+(generation+1)}</small>
