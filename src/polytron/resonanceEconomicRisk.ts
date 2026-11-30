@@ -50,8 +50,17 @@ export function inspectEconomicRisks(
   layout,mode,risk.currentQuality,baselineQuality);
  let lowYieldPlacements=0,negativeSettlementPlacements=0,
   unaffordableSettlementPlacements=0,negativeMarginalPlacements=0;
+ let negligibleQualityPlacements=0,worseningQualityPlacements=0;
+ let sampledPlacements=0;
  let worstPlacement:EconomicRiskPlacement|null=null;
  for(const sample of risk.placementSamples){
+  // A sample from a different board/budget must not crash rendering.
+  // Moves whose new reservation exceeds treasury are *not placeable*,
+  // so omit them rather than calling a settlement on an invalid state.
+  if(committedEnergy+sample.energy>treasury)continue;
+  sampledPlacements++;
+  if(Math.abs(sample.scoreGain)<.01)negligibleQualityPlacements++;
+  if(sample.scoreGain<-.000001)worseningQualityPlacements++;
   const afterChange=commissionEnergyChange(
    layout,mode,sample.quality,baselineQuality);
   const rewardGain=afterChange-beforeChange;
@@ -99,11 +108,11 @@ export function inspectEconomicRisks(
  }
  return {
   mode,beforeChange,
-  sampledPlacements:risk.placementSamples.length,
+  sampledPlacements,
   lowYieldPlacements,negativeSettlementPlacements,
   unaffordableSettlementPlacements,negativeMarginalPlacements,
-  negligibleQualityPlacements:risk.negligiblePlacements,
-  worseningQualityPlacements:risk.worseningPlacements,
+  negligibleQualityPlacements,
+  worseningQualityPlacements,
   sampledRelocations:risk.relocationSamples.length,
   negativeMarginalRelocations,
   worseningQualityRelocations:risk.worseningRelocations,
