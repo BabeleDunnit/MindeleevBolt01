@@ -3,13 +3,14 @@ import type {KaleidoLayout,KaleidoPoint} from "@/polytron/kaleidoscopeGenerator"
 import {
  commissionEnergyChange,signedEnergy,type ResonanceEconomyMode
 } from "@/polytron/resonanceEconomyModels";
+import {inspectEconomicRisks} from "@/polytron/resonanceEconomicRisk";
 import "./ResonanceEconomicsPanel.css";
 
 const fmt=(n:number)=>n.toFixed(1);
-const signed=(n:number)=>n>0?"+"+n:String(n);
 type Props={
  report:DifficultyReport;selectedId:string;showPlan:boolean;
  layout:KaleidoLayout;mode:ResonanceEconomyMode;baselineQuality:number;
+ treasury:number;committedEnergy:number;
  onSelect:(id:DifficultyScenario["id"])=>void;
  onToggle:(show:boolean)=>void;
  cells:Map<string,KaleidoPoint>;
@@ -17,9 +18,13 @@ type Props={
 };
 export default function ResonanceEconomicsPanel({
  report,selectedId,showPlan,onSelect,onToggle,cells,section,
- layout,mode,baselineQuality
+ layout,mode,baselineQuality,treasury,committedEnergy
 }:Props){
- const risk=report.placementRisk;
+ // Quality samples are computed once by the worker. All signed payouts,
+ // loss counts and liquidity risk update immediately on mode selection.
+ const risk=section==="risks"?inspectEconomicRisks(
+  layout,report.placementRisk,mode,baselineQuality,
+  treasury,committedEnergy):null;
  const amount=(quality:number)=>commissionEnergyChange(
   layout,mode,quality,baselineQuality);
  const modeLabel=mode==="current"?"Attuale":mode==="threshold"?
@@ -87,50 +92,85 @@ export default function ResonanceEconomicsPanel({
     </div>)}
   </div>
   </>}
-  {section==="risks"&&<>
-  <h3 className="resonance-econ-title">È possibile piazzare male?</h3>
+  {section==="risks"&&risk&&<>
+  <h3 className="resonance-econ-title">
+   Rischi economici · modello {modeLabel}</h3>
+  <p className="resonance-econ-copy">
+   Sulla risposta attuale l'esito è <b>{signedEnergy(risk.beforeChange)}</b>.
+   Ogni campione confronta una mossa con questa stessa plancia.
+   I valori economici cambiano col modello; le variazioni di qualità no.
+  </p>
   <div className="resonance-econ-risks">
    <div>
-    <strong>{risk.lowYieldPlacements}/{risk.placementsSampled}</strong>
-    <span>piazzamenti con ricompensa aggiuntiva molto bassa
-     per unità di energia impegnata</span>
+    <strong>{risk.negativeSettlementPlacements}/{risk.sampledPlacements}</strong>
+    <span>Piazzamenti dopo i quali presentare la risposta comporterebbe
+     una <b>perdita di ENERGY</b> con {modeLabel}</span>
    </div>
    <div>
-    <strong>{risk.negligiblePlacements}/{risk.placementsSampled}</strong>
-    <span>piazzamenti quasi inutili: variazione di qualità inferiore
-     a 0,01 punti</span>
+    <strong>{risk.unaffordableSettlementPlacements}/{risk.sampledPlacements}</strong>
+    <span>Piazzamenti dopo i quali la presentazione sarebbe
+     <b> bloccata</b>: ENERGY libera insufficiente per coprire la perdita</span>
    </div>
    <div>
-    <strong>{risk.worseningPlacements}</strong>
-    <span>nuovi piazzamenti che peggiorano la qualità globale,
-     pur potendo migliorare la risonanza locale</span>
+    <strong>{risk.negativeMarginalPlacements}/{risk.sampledPlacements}</strong>
+    <span>Piazzamenti che <b>riducono l'esito economico</b> rispetto
+     alla configurazione attuale</span>
    </div>
    <div>
-    <strong>{risk.worseningRelocations}/{risk.relocationsSampled}</strong>
-    <span>spostamenti di Polytroni esistenti che peggiorano il punteggio</span>
+    <strong>{risk.lowYieldPlacements}/{risk.sampledPlacements}</strong>
+    <span>Piazzamenti con Δ esito inferiore a 0,2 E per
+     unità di energia impegnata (resa marginale bassa)</span>
+   </div>
+   <div>
+    <strong>{risk.negativeMarginalRelocations}/{risk.sampledRelocations}</strong>
+    <span>Spostamenti che <b>riducono l'esito economico</b> nel modello
+     selezionato</span>
+   </div>
+  </div>
+  <h3 className="resonance-econ-title">Rischi di qualità · invarianti fra modelli</h3>
+  <div className="resonance-econ-risks">
+   <div>
+    <strong>{risk.negligibleQualityPlacements}/{risk.sampledPlacements}</strong>
+    <span>Piazzamenti quasi inutili: Δ qualità inferiore a 0,01 punti</span>
+   </div>
+   <div>
+    <strong>{risk.worseningQualityPlacements}/{risk.sampledPlacements}</strong>
+    <span>Piazzamenti che peggiorano la qualità della risposta</span>
+   </div>
+   <div>
+    <strong>{risk.worseningQualityRelocations}/{risk.sampledRelocations}</strong>
+    <span>Spostamenti che peggiorano la qualità della risposta</span>
    </div>
   </div>
   {risk.worstPlacement&&<p className="resonance-econ-example">
-   <strong>Esempio poco efficiente:</strong>
+   <strong>Piazzamento con peggior resa marginale:</strong>
    {" "}manifestazione {risk.worstPlacement.pawn.number}
    {" "}in {place(risk.worstPlacement.pawn.key)}.
-   Impegna {risk.worstPlacement.energy} E senza spenderli;
-   variazione di qualità {fmt(risk.worstPlacement.scoreGain)} punti,
-   Δ premio base {signed(risk.worstPlacement.rewardGain)} E,
-   resa {risk.worstPlacement.yield.toFixed(2)} E/E.
+   Impegno {risk.worstPlacement.energy} E, non speso;
+   {" "}Δ qualità {fmt(risk.worstPlacement.scoreGain)} punti,
+   {" "}Δ esito <b>{signedEnergy(risk.worstPlacement.rewardGain)}</b>,
+   {" "}esito finale <b>{signedEnergy(risk.worstPlacement.afterChange)}</b>,
+   {" "}resa {risk.worstPlacement.yield.toFixed(2)} E/E.
+   {!risk.worstPlacement.canPresent&&
+    " Presentazione bloccata: mancano "+
+    risk.worstPlacement.shortage+" E libere."}
   </p>}
   {risk.worstRelocation&&<p className="resonance-econ-example">
-   Spostamento più sfavorevole nel campione:
+   <strong>Spostamento con peggior Δ esito:</strong>
    {" "}{place(risk.worstRelocation.from)} →
-   {" "}{place(risk.worstRelocation.to)},
-   {" "}{fmt(risk.worstRelocation.scoreChange)} punti,
-   Δ premio base {signed(risk.worstRelocation.rewardChange)} E.
+   {" "}{place(risk.worstRelocation.to)}.
+   {" "}Δ qualità {fmt(risk.worstRelocation.scoreChange)} punti,
+   {" "}Δ esito <b>{signedEnergy(risk.worstRelocation.rewardChange)}</b>,
+   {" "}esito finale <b>{signedEnergy(risk.worstRelocation.afterChange)}</b>.
+   {!risk.worstRelocation.canPresent&&
+    " Presentazione bloccata: mancano "+
+    risk.worstRelocation.shortage+" E libere."}
   </p>}
   <p className="resonance-econ-disclaimer">
-   Il solver è euristico, non garantisce configurazioni ottime.
-   Il campione è esplorativo, non una probabilità statistica.
-   Le variazioni marginali di premio sopra sono misurate nella scala
-   storica e non rappresentano necessariamente il saldo del modello attivo.
+   Analisi su un campione euristico, non su tutte le mosse possibili.
+   Il modello attivo modifica l'esito energetico ma non la qualità:
+   per questo alcuni indicatori restano identici.
+   La qualità è calcolata prima delle conseguenze economiche.
    Nessun costo per i Polytroni o per l'evoluzione del Mutatron.
   </p>
   </>}
