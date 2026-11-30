@@ -47,6 +47,20 @@ const SYMMETRY_ADJACENCY:Record<KaleidoSymmetry,readonly KaleidoSymmetry[]>={
 const KINDS_WEIGHT:Record<KaleidoAtomicKind,number>={
  palette:5,period:4,group:4,orbit:5,radius:1,symmetry:2,grammar:2
 };
+/**
+ * A grammar change is *only* a change of FUTURE mutation tendencies. These
+ * biases never modify existing tiles, and never override the one-edit rule.
+ * They are deliberately small, inspectable heuristics, not aesthetic scores.
+ */
+export const KALEIDO_GRAMMAR_BIASES:Record<KaleidoFamily,
+ Partial<Record<KaleidoAtomicKind,number>>>={
+ metatron:{orbit:4,symmetry:3},
+ crystal:{orbit:3,period:3},
+ rosette:{palette:5,orbit:2},
+ roots:{group:4,period:3,radius:1}
+};
+const weight=(family:KaleidoFamily,kind:KaleidoAtomicKind)=>
+ KINDS_WEIGHT[kind]+(KALEIDO_GRAMMAR_BIASES[family][kind]??0);
 const hexDistance=(a:{q:number;r:number},b:{q:number;r:number})=>
  rcRing(a.q-b.q,a.r-b.r);
 const stateTile=(tile:KaleidoTile)=>
@@ -430,25 +444,30 @@ export function evolveKaleidoscopeAtomically(
   commands.some(c=>c.kind===k));
  const seed=layout.params.seed+"|"+layout.params.generation+"|"+
   kaleidoStateSignature(layout);
- const total=kinds.reduce((s,k)=>s+KINDS_WEIGHT[k],0);
+ const total=kinds.reduce((s,k)=>s+weight(layout.params.family,k),0);
  let roll=hashWord(seed+"|kind")%total;
  let chosenKind:KaleidoAtomicKind=kinds[0];
  for(const kind of kinds){
-  roll-=KINDS_WEIGHT[kind];
+  roll-=weight(layout.params.family,kind);
   if(roll<0){chosenKind=kind;break;}
  }
- let subset=commands.filter(c=>c.kind===chosenKind);
- // Avoid immediately undoing the previous mutation when there are options.
- // Keep this heuristic purely geometric/semantic, not an aesthetic scorer.
- if(options?.previousMutation&&subset.length>1){
-  const previous=options.previousMutation;
-  if(previous.kind===chosenKind){
-   const others=subset.filter(c=>!previous.detail.includes(
-    c.kind==="orbit"?c.orbitId:c.kind==="grammar"?c.to:
-    c.kind==="symmetry"?c.to:"\u0000"));
-   if(others.length)subset=others;
+ const subset=commands.filter(c=>c.kind===chosenKind);
+ let selectedIndex=hashWord(seed+"|choice")%subset.length;
+ let selected=applyKaleidoAtomicMutation(
+  layout,subset[selectedIndex],playerKeys);
+ // A deterministic one-step walk should normally avoid instant backtracking;
+ // if another candidate is available, prefer it over reverting last Evolve.
+ const previous=options?.previousMutation;
+ if(previous&&previous.kind===chosenKind&&subset.length>1&&
+  selected.mutation.toSignature===previous.fromSignature){
+  for(let offset=1;offset<subset.length;offset++){
+   selectedIndex=(selectedIndex+1)%subset.length;
+   const alternative=applyKaleidoAtomicMutation(
+    layout,subset[selectedIndex],playerKeys);
+   if(alternative.mutation.toSignature!==previous.fromSignature){
+    selected=alternative;break;
+   }
   }
  }
- const chosen=subset[hashWord(seed+"|choice")%subset.length];
- return applyKaleidoAtomicMutation(layout,chosen,playerKeys);
+ return selected;
 }
