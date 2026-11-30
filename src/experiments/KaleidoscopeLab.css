@@ -255,3 +255,35 @@
 @media(prefers-reduced-motion:reduce){
  .kaleido-app *{transition:none!important;animation:none!important}
 }
+
+/* Atomic evolution experiment: separate from original artistic generator. */
+.kaleido-atomic-panel{display:grid;gap:9px}
+.kaleido-atomic-panel>label{font-size:11px;font-weight:760;color:#b8d5d4}
+.kaleido-atomic-panel>select{
+ min-height:40px;width:100%;padding:8px;
+ border:1px solid #6f9c91;border-radius:8px;
+ background:#183d46;color:#eff8ed;font-size:12px;
+}
+.kaleido-atomic-panel>p,.kaleido-atomic-panel>small{
+ font-size:11px;line-height:1.55;color:#abcac4;margin:0;
+}
+.kaleido-atomic-last{
+ display:grid;gap:4px;padding:10px 11px;
+ border:1px solid #63957c;border-radius:9px;background:#1a3e3a;
+}
+.kaleido-atomic-last strong{color:#e8e4ba;font-size:12px}
+.kaleido-atomic-last span{font-size:11px;color:#c5ded5;line-height:1.45}
+.kaleido-atomic-history{border-top:1px solid #4e746c;padding-top:6px}
+.kaleido-atomic-history summary{
+ cursor:pointer;color:#d4ead8;font-size:11px;font-weight:700;
+}
+.kaleido-atomic-history>div{display:grid;gap:3px;padding:7px 0;border-bottom:1px solid #35595a}
+.kaleido-atomic-history>div b{font-size:11px;color:#ecd9a8}
+.kaleido-atomic-history>div span,.kaleido-atomic-history small{
+ font-size:10px;color:#bad2ca;line-height:1.4
+}
+.kaleido-atomic-restart{
+ min-height:37px;border:1px solid #608b85;border-radius:9px;
+ padding:8px 11px;background:#1c494a;color:#def5e9;
+ cursor:pointer;font-size:11px;font-weight:750;
+}
