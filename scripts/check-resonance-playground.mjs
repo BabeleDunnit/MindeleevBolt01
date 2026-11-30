@@ -608,7 +608,7 @@ try{
   "Use authentic original 3D and flat tile views for request/response");
 
  assert(entry.includes("<ResonancePlayground key={calibrationSession} layout={layout}")&&
-  entry.includes("setLayout(generateKaleidoscope({...preset.params,generation:0}))")&&
+  entry.includes("setScene({layout:generateKaleidoscope(params),origin:params,history:[]})")&&
   entry.includes("setCalibrationSession(old=>old+1)"),
   "Preset loading must use the existing generator and remount a clean Playground");
  assert(ui.includes("Laboratorio preset")&&
@@ -712,7 +712,7 @@ try{
   advance.includes("!settlement.canPresent")&&
   !advance.includes("upkeep")&&!advance.includes("resonanceEnergy")&&
   !advance.includes("setTreasury(old=>old-")&&
-  advance.includes("onEvolve()"),
+  advance.includes("onEvolve(pawns.map(p=>p.key))"),
   "Mutatron evolution stays free; a submitted commission alone debits or credits ENERGY");
  assert(ui.includes("committedEnergy+candidateEnergy<=treasury")&&
   ui.includes("freeEnergy=treasury-occupiedEnergy")&&
