@@ -706,11 +706,12 @@ export default function ResonancePlayground({
    <section className="kaleido-control-block resonance-atomic-mode">
     <div className="kaleido-section-top">
      <h2>Evoluzione del Mutatron</h2>
-     <strong>{evolutionMode==="atomic"?"1 edit":"Originale"}</strong>
+     <strong>{evolutionMode==="atomic"?"1 variazione":"Originale"}</strong>
     </div>
-    <p>Le richieste cambiano per un solo operatore semantico
-     nella modalità incrementale. La modalità artistica mantiene
-     il comportamento storico.</p>
+    <p>Ogni Evolve incrementale produce un solo cambiamento
+     <b> visibile</b>. Raggio, grammatica e simmetria possono
+     accompagnarlo senza rigenerare gli altri tile.
+     La modalità artistica originale resta disponibile.</p>
     <label htmlFor="resonance-evolution-mode">Tipo di Evolve</label>
     <select id="resonance-evolution-mode" value={evolutionMode}
      onChange={e=>onEvolutionModeChange(e.target.value as KaleidoEvolutionMode)}>
@@ -720,7 +721,7 @@ export default function ResonancePlayground({
     {evolutionMode==="atomic"&&<>
      <div className="resonance-atomic-last">
       {lastAtomicMutation?<>
-       <strong>{lastAtomicMutation.label} · distanza di edit 1</strong>
+       <strong>{lastAtomicMutation.label} · distanza macro 1</strong>
        <span>{lastAtomicMutation.detail}</span>
       </>:<span>La prossima evoluzione cambierà una sola cosa.</span>}
      </div>
@@ -730,8 +731,9 @@ export default function ResonancePlayground({
        <strong>G{e.generation}: {e.label}</strong>
        <span>{e.detail}</span>
       </div>)}
-      <small>{mutationHistory.length} passi lungo questo percorso,
-       non necessariamente la distanza minima dall'origine.</small>
+      <small>{mutationHistory.length} passi visibili del percorso;
+       alcuni includono anche un cambio di contesto. Non è la distanza
+       minima fra stati arbitrari.</small>
      </details>
     </>}
     <button className="resonance-atomic-restart" type="button"
