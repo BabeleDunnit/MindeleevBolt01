@@ -290,6 +290,77 @@ try{
  assert.deepEqual(norm(shrinkable),norm(smaller));
  assert.equal(smaller.cells.length,37);
  assert.deepEqual(smaller.edges,shrinkable.edges);
+ // Targeted UX regressions: every public Evolve makes a visible change.
+ // A radius increase adds a NEW orbit instead of only exposing empty cells.
+ const grow=atomic.applyKaleidoPerceptibleMutation(initial,
+  {kind:"radius",delta:1});
+ verifyAtomic(initial,grow);
+ assert.equal(grow.layout.params.radius,4);
+ assert.equal(grow.mutation.primitiveEdits,2);
+ assert.equal(grow.mutation.visualKind,"orbit");
+ assert(grow.mutation.affectedTiles>=2);
+ assert.equal(grow.layout.tiles.length,
+  initial.tiles.length+grow.mutation.affectedTiles);
+ assert(grow.layout.tiles.filter(t=>t.ring===4).length>0);
+ assert(initial.tiles.every(old=>{
+  const now=grow.layout.tiles.find(t=>t.key===old.key);
+  return now&&now.number===old.number&&
+   now.paletteRow===old.paletteRow&&now.paletteCol===old.paletteCol;
+ }),"Radius growth cannot mutate existing tiles");
+ // Grammar and symmetry may change invisibly only when accompanied by
+ // one observable symmetric mutation (one macro edit in the expanded graph).
+ for(const context of [
+  {kind:"grammar",to:"rosette"},
+  {kind:"symmetry",to:"C6"}
+ ]){
+  const next=atomic.applyKaleidoPerceptibleMutation(initial,context);
+  verifyAtomic(initial,next);
+  assert.equal(next.mutation.primitiveEdits,2);
+  assert(next.mutation.visualKind);
+  assert.notDeepEqual(norm(initial),norm(next.layout),
+   "A context switch must never look identical to the previous artwork");
+ }
+ // New orbits are visually distinguishable at radius 2 even if every
+ // previously placed orbit shares the same palette and Polytronic number.
+ const small=k.generateKaleidoscope({
+  radius:2,family:"metatron",symmetry:"D6",seed:3,generation:0
+ });
+ const smallColors=new Set(small.tiles.map(t=>
+  t.paletteRow+","+t.paletteCol));
+ const addChoices=atomic.kaleidoAtomicCandidates(small).filter(c=>
+  c.kind==="orbit"&&c.action==="add");
+ if(addChoices.length){
+  const newborn=atomic.applyKaleidoPerceptibleMutation(small,
+   addChoices[0]);
+  verifyAtomic(small,newborn);
+  const added=newborn.layout.tiles.filter(t=>
+   !small.tiles.some(old=>old.key===t.key));
+  assert(added.length>0&&added.every(t=>
+   !smallColors.has(t.paletteRow+","+t.paletteCol)),
+   "A new radius-2 orbit must not copy an existing palette verbatim");
+ }
+ // Remove+shrink is now a single visible macro event only if at most one
+ // outer orbit is present; protect real player-owned cells in that ring.
+ const addOuter=atomic.kaleidoAtomicCandidates(shrinkable).find(c=>
+  c.kind==="orbit"&&c.action==="add"&&
+  k.kaleidoOrbits(shrinkable.cells,shrinkable.params.symmetry)
+   .find(o=>o.id===c.orbitId).ring===4);
+ assert(addOuter);
+ const withOneOuter=atomic.applyKaleidoAtomicMutation(
+  shrinkable,addOuter).layout;
+ assert.throws(()=>atomic.applyKaleidoPerceptibleMutation(
+  withOneOuter,{kind:"radius",delta:-1},
+  [withOneOuter.cells.find(c=>c.ring===4).key]
+ ),/unavailable/);
+ const visibleShrink=atomic.applyKaleidoPerceptibleMutation(
+  withOneOuter,{kind:"radius",delta:-1});
+ verifyAtomic(withOneOuter,visibleShrink);
+ assert.equal(visibleShrink.layout.params.radius,3);
+ assert.equal(visibleShrink.mutation.primitiveEdits,2);
+ assert.equal(visibleShrink.mutation.visualKind,"orbit");
+ assert.equal(visibleShrink.layout.tiles.length,
+  shrinkable.tiles.length);
+
  // Long deterministic lineages across the complete family/radius/symmetry
  // matrix; every single generation is independently checked to be d=1.
  const seenKinds=new Set();
@@ -326,6 +397,14 @@ try{
  assert(ui.includes("evolveKaleidoscopeAtomically(old.layout")&&
   ui.includes('return "atomic"')&&
   ui.includes("Riparti dalla stessa origine")&&
+  ui.includes('className="kaleido-stage-actions"')&&
+  ui.includes('aria-label="Undo ultimo Evolve"')&&
+  ui.includes("disabled={undo.length===0}")&&
+  ui.includes("const undoEvolve=()=>")&&
+  ui.includes("layout:snapshot.layout,history:snapshot.history")&&
+  ui.includes("undo:old.undo.slice(0,-1)")&&
+  css.includes(".kaleido-stage-actions")&&
+  css.includes(".kaleido-undo")&&
   ui.includes("evolutionMode={evolutionMode}")&&
   ui.includes("lastAtomicMutation={lastMutation}")&&
   ui.includes("mutationHistory={history}")&&
