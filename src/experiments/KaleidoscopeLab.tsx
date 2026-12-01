@@ -471,10 +471,11 @@ export default function KaleidoscopeLab(){
   </div>
   </div>
   <div style={{display:mode==="resonance"?"block":"none"}}>
-   <ResonancePlayground key={calibrationSession} layout={layout}
+   <ResonancePlayground key={calibrationSession} layout={scene.layout}
     onEvolve={evolve} onGenesis={genesis}
     evolutionMode={evolutionMode} onEvolutionModeChange={changeEvolutionMode}
-    lastAtomicMutation={lastMutation} mutationHistory={history}
+    lastAtomicMutation={scene.history[scene.history.length-1]??null}
+    mutationHistory={scene.history}
     onRestartOrigin={restartOrigin}
     onPawnKeysChange={keys=>{playerKeysRef.current=keys;}}
     onLoadPreset={loadCalibrationPreset}/>
