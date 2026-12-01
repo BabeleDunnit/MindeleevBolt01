@@ -628,10 +628,12 @@ export function applyKaleidoPerceptibleMutation(
  }
  // Primitive chain increments generation twice, yet the user made ONE
  // Evolve. Collapse to generation +1 without recalculating the artwork.
+ const completed=command.kind==="radius"&&command.delta===-1&&
+  outerOrbits(layout).length===1?context.layout:visible.layout;
  const final=kaleidoRebuildLayout({
-  ...visible.layout.params,generation:layout.params.generation+1
- },visible.layout.tiles,{
-  edges:visible.layout.edges,
+  ...completed.params,generation:layout.params.generation+1
+ },completed.tiles,{
+  edges:completed.edges,
   visualFamily:layout.visualFamily??layout.params.family
  });
  const witness=describeKaleidoAtomicDifference(layout,final);
