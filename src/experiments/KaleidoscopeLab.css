@@ -98,6 +98,7 @@
  border:2px solid #efd899;outline:0;background:#ebd99909
 }
 .kaleido-stage-foot{
+ flex-wrap:wrap;
  color:#a8c9c8;font-size:12px;
  border-top:1px solid #305261;background:#102f3c;
  font-variant-numeric:tabular-nums
@@ -242,6 +243,8 @@
  font-size:12px;color:#b5cbd1
 }
 .kaleido-stats strong{color:#e8f7ed;font-variant-numeric:tabular-nums}
+.kaleido-stats>div{flex-wrap:wrap}
+.kaleido-stats>div strong{text-align:right;overflow-wrap:anywhere}
 .kaleido-stats p{font-size:11px;margin:9px 0 0}
 .kaleido-selected{border-color:#bca86a}
 .kaleido-selected div{
