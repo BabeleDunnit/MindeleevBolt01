@@ -607,7 +607,7 @@ try{
   reviewUi.includes('data-view-kind="solid"'),
   "Use authentic original 3D and flat tile views for request/response");
 
- assert(entry.includes("<ResonancePlayground key={calibrationSession} layout={layout}")&&
+ assert(entry.includes("<ResonancePlayground key={calibrationSession} layout={scene.layout}")&&
   entry.includes("setScene({layout:generateKaleidoscope(params),origin:params,")&&
   entry.includes("history:[],undo:[]")&&
   entry.includes("setCalibrationSession(old=>old+1)"),
