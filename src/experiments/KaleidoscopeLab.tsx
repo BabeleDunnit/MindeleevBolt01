@@ -16,6 +16,10 @@ import {
  evolveKaleidoscopeAtomically,type KaleidoMutationRecord,
  type KaleidoEvolutionMode
 } from "@/polytron/kaleidoscopeMutations";
+import {
+ evolveKaleidoscopeOrganically,kaleidoEffectiveSymmetry,kaleidoLocalSubgroups,
+ type KaleidoSymmetryDiscipline
+} from "@/polytron/kaleidoscopeOrganic";
 import "./KaleidoscopeLab.css";
 
 const FAMILY_LABELS:Record<KaleidoFamily,{name:string;summary:string}>={
@@ -61,7 +65,14 @@ export default function KaleidoscopeLab(){
    history:[] as KaleidoMutationRecord[],
    undo:[] as KaleidoUndoSnapshot[]};
  });
- const {layout,origin,history,undo}=scene;
+ // Organic artwork has its own lineage and Undo stack. Playground and the
+ // rigorous generator retain a separate, strictly symmetric session.
+ const [organicScene,setOrganicScene]=useState(scene);
+ const [symmetryDiscipline,setSymmetryDiscipline]=useState<KaleidoSymmetryDiscipline>(()=>{
+  if(typeof window==="undefined")return "organic";
+  return new URLSearchParams(window.location.search).get("discipline")==="strict"?
+   "strict":"organic";
+ });
  const [evolutionMode,setEvolutionMode]=useState<KaleidoEvolutionMode>(()=>{
   if(typeof window==="undefined")return "atomic";
   return new URLSearchParams(window.location.search).get("evolution")==="artistic"?
@@ -82,6 +93,11 @@ export default function KaleidoscopeLab(){
   const requested=new URLSearchParams(window.location.search).get("mode");
   return requested==="resonance"||requested==="review"||requested==="explorer"?requested:"generator";
  });
+ const organicGenerator=mode==="generator"&&symmetryDiscipline==="organic";
+ const activeScene=organicGenerator?organicScene:scene;
+ const setActiveScene=organicGenerator?setOrganicScene:setScene;
+ const {layout,origin,history,undo}=activeScene;
+ const effectiveSymmetry=kaleidoEffectiveSymmetry(layout);
  const [selectedKey,setSelectedKey]=useState<string|null>(null);
  const [showNetwork,setShowNetwork]=useState(true);
  const {radius,family,symmetry,seed,generation}=layout.params;
@@ -98,11 +114,12 @@ export default function KaleidoscopeLab(){
   url.searchParams.set("symmetry",symmetry);
   url.searchParams.set("seed",String(seed));
   url.searchParams.set("evolution",evolutionMode);
+  url.searchParams.set("discipline",symmetryDiscipline);
   url.searchParams.delete("generation");
   window.history.replaceState(null,"",url.toString());
- },[radius,family,symmetry,seed,mode,evolutionMode]);
+ },[radius,family,symmetry,seed,mode,evolutionMode,symmetryDiscipline]);
  const configure=(next:Partial<KaleidoParams>)=>{
-  setScene(old=>{
+  setActiveScene(old=>{
    const params={...old.layout.params,...next,generation:0};
    return {layout:generateKaleidoscope(params),origin:params,
     history:[],undo:[]};
@@ -112,7 +129,7 @@ export default function KaleidoscopeLab(){
  };
  const evolve=(occupiedKeys?:readonly string[])=>{
   const protectedKeys=occupiedKeys??playerKeysRef.current;
-  setScene(old=>{
+  setActiveScene(old=>{
    // Undo deliberately applies to the ARTISTIC GENERATOR canvas only.
    // Undoing a Playground request would also require reversing the Dance,
    // ENERGY settlement, the response baseline and the player's Polytrons.
@@ -124,17 +141,20 @@ export default function KaleidoscopeLab(){
      generation:old.layout.params.generation+1},old.layout);
     return {...old,layout:next,history:[],undo};
    }
-   const result=evolveKaleidoscopeAtomically(old.layout,{
-    playerKeys:protectedKeys,
-    previousMutation:old.history[old.history.length-1]??null
-   });
+   const result=organicGenerator?
+    evolveKaleidoscopeOrganically(old.layout,
+     old.history[old.history.length-1]??null):
+    evolveKaleidoscopeAtomically(old.layout,{
+     playerKeys:protectedKeys,
+     previousMutation:old.history[old.history.length-1]??null
+    });
    return {...old,layout:result.layout,undo,
     history:[...old.history,result.mutation]};
   });
   setSelectedKey(null);
  };
  const undoEvolve=()=>{
-  setScene(old=>{
+  setActiveScene(old=>{
    const snapshot=old.undo[old.undo.length-1];
    if(!snapshot)return old;
    return {...old,layout:snapshot.layout,history:snapshot.history,
@@ -152,7 +172,7 @@ export default function KaleidoscopeLab(){
   
  };
  const restartOrigin=()=>{
-  setScene(old=>({...old,
+  setActiveScene(old=>({...old,
    layout:generateKaleidoscope(old.origin),history:[],undo:[]}));
   setSelectedKey(null);playerKeysRef.current=[];
   setCalibrationSession(old=>old+1);
@@ -302,7 +322,7 @@ export default function KaleidoscopeLab(){
     </div>
     <div className="kaleido-stage-foot">
      <span>{layout.tiles.length} manifestazioni · {layout.usedManifestations} tipi</span>
-     <span>{symmetry} · raggio {radius}</span>
+     <span>Guida {symmetry} · effettiva {effectiveSymmetry} · raggio {radius}</span>
     </div>
     <div className="kaleido-stage-actions">
      <button type="button" className="kaleido-evolve"
@@ -326,9 +346,19 @@ export default function KaleidoscopeLab(){
       <strong>{evolutionMode==="atomic"?"1 variazione":"Classica"}</strong>
      </div>
      <p>La modalità incrementale conserva la composizione e applica
-      <b> una sola trasformazione visibile per Evolve</b>. Raggio, grammatica
-      e simmetria possono cambiare insieme a quella trasformazione.
+      <b> una sola trasformazione visibile per Evolve</b>. Nella modalità
+      organica i motivi possono seguire sottogruppi della simmetria guida;
+      nella rigorosa tutti i tile rispettano la simmetria selezionata.
       L'evoluzione artistica originale resta disponibile.</p>
+     <label htmlFor="kaleido-discipline">Regime di simmetria</label>
+     <select id="kaleido-discipline" value={symmetryDiscipline}
+      onChange={e=>{setSymmetryDiscipline(e.target.value as KaleidoSymmetryDiscipline);
+       setSelectedKey(null);}}>
+      <option value="organic">Organica · mutazioni per sottogruppi</option>
+      <option value="strict">Rigorosa · simmetria globale esatta</option>
+     </select>
+     <small>Le due modalità hanno storie e Undo indipendenti. Il Resonance
+      Playground mantiene sempre la propria evoluzione rigorosa.</small>
      <label htmlFor="kaleido-evolution-mode">Tipo di Evolve</label>
      <select id="kaleido-evolution-mode" value={evolutionMode}
       onChange={e=>changeEvolutionMode(e.target.value as KaleidoEvolutionMode)}>
@@ -417,7 +447,11 @@ export default function KaleidoscopeLab(){
     </section>
     <section className="kaleido-stats">
      <h2>Descrizione della configurazione</h2>
-     <div><span>Orbite di simmetria</span><strong>{layout.symmetryOrbits}</strong></div>
+     <div><span>Simmetria guida</span><strong>{symmetry}</strong></div>
+     <div><span>Simmetria effettiva</span><strong>{effectiveSymmetry}</strong></div>
+     <div><span>Sottogruppi di mutazione</span><strong>{organicGenerator&&evolutionMode==="atomic"?
+      kaleidoLocalSubgroups(symmetry).join(" · "):symmetry}</strong></div>
+     <div><span>Orbite della simmetria guida</span><strong>{layout.symmetryOrbits}</strong></div>
      <div><span>Manifestazioni collocate</span><strong>{layout.tiles.length}</strong></div>
      <div><span>DNA distinti</span><strong>{layout.usedManifestations}</strong></div>
      <div><span>Σ energia intrinseca</span><strong>{layout.totalIntrinsicEnergy} E</strong></div>
@@ -455,6 +489,9 @@ export default function KaleidoscopeLab(){
    Evolve conserva una linea evolutiva deterministica; Nuova origine cambia il seme.
    La simmetria esatta riguarda collocazione e proprietà delle manifestazioni:
    la silhouette interna di ogni tile può avere simmetrie proprie.
+   La modalità organica distingue la simmetria guida da quella effettiva e
+   permette motivi locali C2/C3 anche sotto C6. Il Resonance Playground
+   continua a usare un percorso rigoroso distinto.
    Nel Resonance Playground i tiles sono indizi e i Polytroni acquistati
    costituiscono una composizione distinta; budget, ricompense e analisi della
    difficoltà sono ancora regole sperimentali, non una release candidate.
