@@ -17,6 +17,7 @@ import {
 } from "@/polytron/kaleidoscopeGenerator";
 import {rcRing} from "@/polytron/rc01Board";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
+import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 
 export const KALEIDO_ATOMIC_KINDS=[
  "palette","period","group","orbit","radius","symmetry","grammar"
@@ -33,8 +34,13 @@ export type KaleidoAtomicCommand=
 export type KaleidoMutationRecord={
  generation:number;kind:KaleidoAtomicKind;
  label:string;detail:string;affectedTiles:number;
- /** Every recorded step is verified as one atomic edit. */
+ /** One macro-edit: one visible operation, optionally paired with a
+  * non-visible context change (radius, grammar, or symmetry). */
  distance:1;
+ /** The count of underlying primitive edits (1 or 2), for transparency. */
+ primitiveEdits?:1|2;
+ /** The visible elementary operation when a context change is bundled. */
+ visualKind?: "orbit"|"palette"|"period"|"group";
  fromSignature:string;toSignature:string;
 };
 export type KaleidoMutationResult={
@@ -185,17 +191,49 @@ function sameCommand(a:KaleidoAtomicCommand,b:KaleidoAtomicCommand){
  return JSON.stringify(a)===JSON.stringify(b);
 }
 function newOrbitTiles(layout:KaleidoLayout,orbit:KaleidoOrbit){
- // Match a nearby existing motif, retaining the artistic compositional
- // lineage instead of injecting unrelated random palette/manifestation.
+ // Keep the new motif related to its closest neighbour, yet never blindly
+ // copy the SAME palette and DNA. At radius 2 that produced monochrome
+ // scenes after only a few remove/reinsert steps.
  const source=[...layout.tiles].sort((a,b)=>
   hexDistance(a,orbit.cells[0])-hexDistance(b,orbit.cells[0])||
   a.ring-b.ring||a.key.localeCompare(b.key))[0];
  if(!source)throw Error("Cannot grow an empty Kaleidoscope");
+ const colors=new Set(layout.tiles.map(t=>t.paletteRow+","+t.paletteCol));
+ const numbers=new Set(layout.tiles.map(t=>t.number));
+ const seed=hashWord(layout.params.seed+"|"+layout.params.generation+
+  "|"+orbit.id);
+ const options:{row:number;col:number}[]=[];
+ for(const radius of [1,2,3]){
+  for(const [dr,dc] of [[radius,0],[-radius,0],[0,radius],[0,-radius]]){
+   const row=source.paletteRow+dr,col=source.paletteCol+dc;
+   if(row>=0&&row<12&&col>=0&&col<12&&!colors.has(row+","+col))
+    options.push({row,col});
+  }
+  if(options.length)break;
+ }
+ // Fallback is deliberately uncommon (every reachable local color
+ // already occurs); never make a supposedly new orbit look identical if
+ // there is a free palette on the 12×12 grid.
+ if(!options.length)for(let row=0;row<12;row++)
+  for(let col=0;col<12;col++)
+   if(!colors.has(row+","+col))options.push({row,col});
+ const color=options[seed%options.length]??{
+  row:source.paletteRow,col:source.paletteCol
+ };
+ const nearNumbers=[
+  source.number+1,source.number-1,
+  source.number+5,source.number-5
+ ].filter(n=>n>0&&n<=500&&
+  (Math.abs(n-source.number)===5||
+   periodOf(n)===periodOf(source.number))&&
+  !numbers.has(n));
+ const number=nearNumbers.length?
+  nearNumbers[(seed>>>5)%nearNumbers.length]:source.number;
  return orbit.cells.map(cell=>{
   const transform=orbit.transforms.get(cell.key)!;
-  return {...cell,orbit:orbit.id,number:source.number,
-   dna:source.dna,paletteRow:source.paletteRow,
-   paletteCol:source.paletteCol,
+  return {...cell,orbit:orbit.id,number,
+   dna:dnaFromPolitronNumber(number),paletteRow:color.row,
+   paletteCol:color.col,
    angle:-transform.rotation*Math.PI/3,mirrored:transform.mirrored};
  });
 }
