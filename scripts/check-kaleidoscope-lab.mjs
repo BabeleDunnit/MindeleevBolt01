@@ -458,6 +458,35 @@ try{
   const prior=guide.tiles.find(x=>x.key===t.key);
   return !prior||prior.number===t.number;
  }));
+ // Regression for the reported fringe case: two motifs can have the
+ // SAME palette but DIFFERENT Polytronic numbers. Recolor only a C2 subset
+ // of the first motif and leave the second motif untouched.
+ const inhabited=k.kaleidoOrbits(guide.cells,"C6").filter(o=>
+  o.ring>0&&o.cells.every(c=>guide.tiles.some(t=>t.key===c.key)));
+ assert(inhabited.length>=2);
+ const groupA=new Set(inhabited[0].cells.map(c=>c.key));
+ const groupB=new Set(inhabited[1].cells.map(c=>c.key));
+ const sameColor=guide.tiles.find(t=>groupA.has(t.key));
+ const differentNumber=sameColor.number+5;
+ const crafted=k.kaleidoRebuildLayout(guide.params,guide.tiles.map(t=>
+  groupB.has(t.key)?{...t,number:differentNumber,
+   paletteRow:sameColor.paletteRow,paletteCol:sameColor.paletteCol}:t),{
+    edges:guide.edges,visualFamily:guide.visualFamily
+   });
+ const localA=organic.kaleidoOrganicCandidates(crafted).find(c=>
+  c.kind==="palette"&&c.subgroup==="C2"&&
+  k.kaleidoOrbits(crafted.cells,"C2").find(o=>o.id===c.orbitId)
+   .cells.every(cell=>groupA.has(cell.key)));
+ assert(localA);
+ const moved=organic.applyKaleidoOrganicMutation(crafted,localA).layout;
+ assert(moved.tiles.filter(t=>{
+  const before=crafted.tiles.find(old=>old.key===t.key);
+  return t.paletteRow!==before.paletteRow||t.paletteCol!==before.paletteCol;
+ }).length===2);
+ assert(moved.tiles.filter(t=>groupB.has(t.key)).every(t=>
+  t.number===differentNumber&&
+  t.paletteRow===sameColor.paletteRow&&t.paletteCol===sameColor.paletteCol),
+  "A local palette mutation cannot spill over to differently numbered tiles");
  // Stress invariants: separate rigorous algebra still works (verified
  // above); organic sequences remain deterministic and never lose tiles or
  // graph references, regardless of grammar, guide, radius or seed.
