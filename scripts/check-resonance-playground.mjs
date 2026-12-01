@@ -608,7 +608,8 @@ try{
   "Use authentic original 3D and flat tile views for request/response");
 
  assert(entry.includes("<ResonancePlayground key={calibrationSession} layout={layout}")&&
-  entry.includes("setScene({layout:generateKaleidoscope(params),origin:params,history:[]})")&&
+  entry.includes("setScene({layout:generateKaleidoscope(params),origin:params,")&&
+  entry.includes("history:[],undo:[]")&&
   entry.includes("setCalibrationSession(old=>old+1)"),
   "Preset loading must use the existing generator and remount a clean Playground");
  assert(ui.includes("Laboratorio preset")&&
