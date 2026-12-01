@@ -124,8 +124,11 @@ export default function KaleidoscopeLab(){
    return {layout:generateKaleidoscope(params),origin:params,
     history:[],undo:[]};
   });
-  setSelectedKey(null);playerKeysRef.current=[];
-  setCalibrationSession(old=>old+1);
+  setSelectedKey(null);
+  if(!organicGenerator){
+   playerKeysRef.current=[];
+   setCalibrationSession(old=>old+1);
+  }
  };
  const evolve=(occupiedKeys?:readonly string[])=>{
   const protectedKeys=occupiedKeys??playerKeysRef.current;
@@ -174,8 +177,11 @@ export default function KaleidoscopeLab(){
  const restartOrigin=()=>{
   setActiveScene(old=>({...old,
    layout:generateKaleidoscope(old.origin),history:[],undo:[]}));
-  setSelectedKey(null);playerKeysRef.current=[];
-  setCalibrationSession(old=>old+1);
+  setSelectedKey(null);
+  if(!organicGenerator){
+   playerKeysRef.current=[];
+   setCalibrationSession(old=>old+1);
+  }
  };
  const genesis=()=>{configure({seed:seed+1});};
  const loadCalibrationPreset=(preset:ResonanceCalibrationPreset)=>{
