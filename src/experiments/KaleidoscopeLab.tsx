@@ -9,7 +9,8 @@ import {rcAxial,rcPolygon} from "@/polytron/rc01Board";
 import {
  generateKaleidoscope,kaleidoCellCount,
  KALEIDOSCOPE_FAMILIES,KALEIDOSCOPE_SYMMETRIES,
- type KaleidoFamily,type KaleidoSymmetry,type KaleidoParams,type KaleidoTile
+ type KaleidoFamily,type KaleidoSymmetry,type KaleidoParams,type KaleidoTile,
+ type KaleidoLayout
 } from "@/polytron/kaleidoscopeGenerator";
 import {
  evolveKaleidoscopeAtomically,type KaleidoMutationRecord,
@@ -44,6 +45,9 @@ function paramsFromUrl():KaleidoParams{
   generation:0
  };
 }
+type KaleidoUndoSnapshot={
+ layout:KaleidoLayout;history:KaleidoMutationRecord[]
+};
 function position(q:number,r:number,radius:number){
  // Entire radius is re-fit to the same preview area, not merely clipped.
  const unit=370/(Math.sqrt(3)*radius+1.12);
@@ -54,9 +58,10 @@ export default function KaleidoscopeLab(){
  const [scene,setScene]=useState(()=>{
   const origin=paramsFromUrl();
   return {layout:generateKaleidoscope(origin),origin,
-   history:[] as KaleidoMutationRecord[]};
+   history:[] as KaleidoMutationRecord[],
+   undo:[] as KaleidoUndoSnapshot[]};
  });
- const {layout,origin,history}=scene;
+ const {layout,origin,history,undo}=scene;
  const [evolutionMode,setEvolutionMode]=useState<KaleidoEvolutionMode>(()=>{
   if(typeof window==="undefined")return "atomic";
   return new URLSearchParams(window.location.search).get("evolution")==="artistic"?
@@ -100,7 +105,7 @@ export default function KaleidoscopeLab(){
   setScene(old=>{
    const params={...old.layout.params,...next,generation:0};
    return {layout:generateKaleidoscope(params),origin:params,
-    history:[]};
+    history:[],undo:[]};
   });
   setSelectedKey(null);playerKeysRef.current=[];
   setCalibrationSession(old=>old+1);
@@ -108,17 +113,32 @@ export default function KaleidoscopeLab(){
  const evolve=(occupiedKeys?:readonly string[])=>{
   const protectedKeys=occupiedKeys??playerKeysRef.current;
   setScene(old=>{
+   // Undo deliberately applies to the ARTISTIC GENERATOR canvas only.
+   // Undoing a Playground request would also require reversing the Dance,
+   // ENERGY settlement, the response baseline and the player's Polytrons.
+   const undo=mode==="generator"?[...old.undo,{
+    layout:old.layout,history:old.history
+   }]:[];
    if(evolutionMode==="artistic"){
     const next=generateKaleidoscope({...old.layout.params,
      generation:old.layout.params.generation+1},old.layout);
-    return {...old,layout:next,history:[]};
+    return {...old,layout:next,history:[],undo};
    }
    const result=evolveKaleidoscopeAtomically(old.layout,{
     playerKeys:protectedKeys,
     previousMutation:old.history[old.history.length-1]??null
    });
-   return {...old,layout:result.layout,
+   return {...old,layout:result.layout,undo,
     history:[...old.history,result.mutation]};
+  });
+  setSelectedKey(null);
+ };
+ const undoEvolve=()=>{
+  setScene(old=>{
+   const snapshot=old.undo[old.undo.length-1];
+   if(!snapshot)return old;
+   return {...old,layout:snapshot.layout,history:snapshot.history,
+    undo:old.undo.slice(0,-1)};
   });
   setSelectedKey(null);
  };
@@ -127,18 +147,21 @@ export default function KaleidoscopeLab(){
   // Mode selection does not redraw the current request.
   // An artistic step interrupts the provable all-atomic lineage.
   setEvolutionMode(next);
-  setScene(old=>({...old,history:[]}));
+  // A mode change alone does not touch the drawing or Undo history.
+  // An artistic Evolve interrupts the all-atomic lineage.
+  
  };
  const restartOrigin=()=>{
   setScene(old=>({...old,
-   layout:generateKaleidoscope(old.origin),history:[]}));
+   layout:generateKaleidoscope(old.origin),history:[],undo:[]}));
   setSelectedKey(null);playerKeysRef.current=[];
   setCalibrationSession(old=>old+1);
  };
  const genesis=()=>{configure({seed:seed+1});};
  const loadCalibrationPreset=(preset:ResonanceCalibrationPreset)=>{
   const params={...preset.params,generation:0};
-  setScene({layout:generateKaleidoscope(params),origin:params,history:[]});
+  setScene({layout:generateKaleidoscope(params),origin:params,
+   history:[],undo:[]});
   setSelectedKey(null);playerKeysRef.current=[];
   setCalibrationSession(old=>old+1);
   setMode("resonance");
@@ -281,16 +304,31 @@ export default function KaleidoscopeLab(){
      <span>{layout.tiles.length} manifestazioni · {layout.usedManifestations} tipi</span>
      <span>{symmetry} · raggio {radius}</span>
     </div>
+    <div className="kaleido-stage-actions">
+     <button type="button" className="kaleido-evolve"
+      onClick={()=>evolve()}>
+      ✳ Evolve <small>{evolutionMode==="atomic"?
+       "→ una modifica visibile · G"+(generation+1):
+       "→ generazione "+(generation+1)}</small>
+     </button>
+     <button type="button" className="kaleido-undo"
+      onClick={undoEvolve} disabled={undo.length===0}
+      title="Ripristina l'intera configurazione precedente"
+      aria-label="Undo ultimo Evolve">
+      ↶ Undo Evolve
+     </button>
+    </div>
    </section>
    <aside className="kaleido-controls">
     <section className="kaleido-control-block kaleido-atomic-panel">
      <div className="kaleido-section-top">
       <h2>Modalità evolutiva</h2>
-      <strong>{evolutionMode==="atomic"?"1 edit":"Classica"}</strong>
+      <strong>{evolutionMode==="atomic"?"1 variazione":"Classica"}</strong>
      </div>
-     <p>La modalità incrementale conserva la composizione e modifica
-      <b> una sola proprietà per Evolve</b>. La modalità artistica mantiene
-      l'evoluzione storica con più cambiamenti simultanei.</p>
+     <p>La modalità incrementale conserva la composizione e applica
+      <b> una sola trasformazione visibile per Evolve</b>. Raggio, grammatica
+      e simmetria possono cambiare insieme a quella trasformazione.
+      L'evoluzione artistica originale resta disponibile.</p>
      <label htmlFor="kaleido-evolution-mode">Tipo di Evolve</label>
      <select id="kaleido-evolution-mode" value={evolutionMode}
       onChange={e=>changeEvolutionMode(e.target.value as KaleidoEvolutionMode)}>
@@ -300,9 +338,9 @@ export default function KaleidoscopeLab(){
      {evolutionMode==="atomic"&&<>
       <div className="kaleido-atomic-last">
        {lastMutation?<>
-        <strong>{lastMutation.label} · distanza di edit 1</strong>
+        <strong>{lastMutation.label} · distanza macro 1</strong>
         <span>{lastMutation.detail}</span>
-       </>:<span>Pronto: il prossimo Evolve applicherà un solo operatore.</span>}
+       </>:<span>Pronto: il prossimo Evolve cambierà visibilmente la composizione.</span>}
       </div>
       <details className="kaleido-atomic-history">
        <summary>Storia delle mutazioni · {history.length} passi</summary>
@@ -311,8 +349,9 @@ export default function KaleidoscopeLab(){
          <b>G{event.generation}: {event.label}</b>
          <span>{event.detail}</span>
         </div>)}
-       <small>{history.length} operazioni lungo il percorso corrente.
-        Non è necessariamente la distanza minima dall'origine.</small>
+       <small>{history.length} passi visibili del percorso corrente.
+        Un passo macro può combinare un cambio di contesto con una
+        trasformazione visibile; non è la distanza minima di Levenshtein.</small>
       </details>
      </>}
      <button type="button" className="kaleido-atomic-restart"
@@ -372,11 +411,6 @@ export default function KaleidoscopeLab(){
      </label>
     </section>
     <section className="kaleido-actions">
-     <button className="kaleido-evolve" onClick={()=>evolve()}>
-      ✳ Evolve <small>{evolutionMode==="atomic"?
-       "→ una mutazione · G"+(generation+1):
-       "→ generazione "+(generation+1)}</small>
-     </button>
      <button className="kaleido-genesis" onClick={genesis}>
       Nuova origine · seed {seed+1}
      </button>
