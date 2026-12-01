@@ -637,7 +637,13 @@ export function applyKaleidoPerceptibleMutation(
  const witness=describeKaleidoAtomicDifference(layout,final);
  if(!witness||witness.kind!==command.kind||
   witness.affectedTiles!==visible.mutation.affectedTiles)
-  throw Error("Perceptible evolution must contain exactly one visible edit");
+  throw Error("Perceptible evolution must contain exactly one visible edit: "+
+   JSON.stringify({command,context:context.mutation.kind,
+    visible:visible.mutation.kind,expectedTiles:visible.mutation.affectedTiles,
+    witness,paramsBefore:layout.params,paramsAfter:final.params,
+    added:final.tiles.filter(t=>!layout.tiles.some(p=>p.key===t.key)).length,
+    removed:layout.tiles.filter(t=>!final.tiles.some(p=>p.key===t.key)).length
+   }));
  return {
   layout:final,mutation:{
    generation:final.params.generation,
