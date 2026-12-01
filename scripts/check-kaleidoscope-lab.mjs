@@ -389,6 +389,122 @@ try{
  assert.deepEqual(seenKinds,new Set(atomic.KALEIDO_ATOMIC_KINDS),
   "Long lineages must encounter all seven classes of legal edits");
 
+ // Organic mode: a GUIDING C6 may spawn C3/C2 motifs, temporarily
+ // losing global C6 and later spontaneously recomposing it.
+ const organicFile=join(root,"organic-evolution.mjs");
+ await build({
+  entryPoints:["src/polytron/kaleidoscopeOrganic.ts"],
+  outfile:organicFile,bundle:true,format:"esm",platform:"node",
+  packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
+ });
+ const organic=await import(pathToFileURL(organicFile).href);
+ assert.deepEqual(organic.kaleidoLocalSubgroups("C6"),["C2","C3","C6"]);
+ assert.deepEqual(organic.kaleidoLocalSubgroups("D6"),["C2","C3","C6","D6"]);
+ const guide=k.generateKaleidoscope({
+  radius:3,family:"metatron",symmetry:"C6",seed:137,generation:0
+ });
+ assert(organic.kaleidoRespectsSymmetry(guide,"C6"));
+ const removable=atomic.kaleidoAtomicCandidates(guide).find(c=>
+  c.kind==="orbit"&&c.action==="remove");
+ assert(removable,"A guiding C6 artwork should offer a removable orbit");
+ const emptyParent=atomic.applyKaleidoAtomicMutation(guide,removable).layout;
+ const parent=k.kaleidoOrbits(emptyParent.cells,"C6").find(o=>
+  o.id===removable.orbitId);
+ assert(parent&&parent.cells.length===6);
+ const parentKeys=new Set(parent.cells.map(c=>c.key));
+ const thirds=k.kaleidoOrbits(emptyParent.cells,"C3").filter(o=>
+  o.cells.every(c=>parentKeys.has(c.key)));
+ assert.equal(thirds.length,2);
+ const firstC3=organic.applyKaleidoOrganicMutation(emptyParent,{
+  kind:"orbit",action:"add",subgroup:"C3",orbitId:thirds[0].id
+ });
+ assert.equal(firstC3.layout.tiles.length,emptyParent.tiles.length+3);
+ assert(!organic.kaleidoRespectsSymmetry(firstC3.layout,"C6"),
+  "A genuine C3-only birth MUST break global C6; do not mislabel it");
+ assert.equal(organic.kaleidoEffectiveSymmetry(firstC3.layout),"C3");
+ const secondC3=organic.applyKaleidoOrganicMutation(firstC3.layout,{
+  kind:"orbit",action:"add",subgroup:"C3",orbitId:thirds[1].id
+ });
+ assert(organic.kaleidoRespectsSymmetry(secondC3.layout,"C6"),
+  "Completing the complementary C3 subgroup should restore C6");
+ const family6=secondC3.layout.tiles.filter(t=>parentKeys.has(t.key));
+ assert(family6.every(t=>t.number===family6[0].number&&
+  t.paletteRow===family6[0].paletteRow&&
+  t.paletteCol===family6[0].paletteCol),
+  "Restoration must also restore palette and Polytron identity");
+ const halves=k.kaleidoOrbits(emptyParent.cells,"C2").filter(o=>
+  o.cells.every(c=>parentKeys.has(c.key)));
+ assert.equal(halves.length,3);
+ const pair=organic.applyKaleidoOrganicMutation(emptyParent,{
+  kind:"orbit",action:"add",subgroup:"C2",orbitId:halves[0].id
+ });
+ assert.equal(pair.layout.tiles.length,emptyParent.tiles.length+2);
+ assert(organic.kaleidoRespectsSymmetry(pair.layout,"C2"));
+ assert(!organic.kaleidoRespectsSymmetry(pair.layout,"C6"));
+ // Local palette edits affect a motif, not every tile of that color (and
+ // never rely on the tiles sharing a Polytronic number globally).
+ const localColor=organic.kaleidoOrganicCandidates(guide).find(c=>
+  c.kind==="palette"&&c.subgroup==="C2");
+ assert(localColor);
+ const recolored=organic.applyKaleidoOrganicMutation(guide,localColor);
+ const edited=recolored.layout.tiles.filter(t=>{
+  const prior=guide.tiles.find(x=>x.key===t.key);
+  return t.paletteRow!==prior.paletteRow||
+   t.paletteCol!==prior.paletteCol;
+ });
+ assert.equal(edited.length,2,
+  "One C2 palette edit changes ONLY the two cells of that local orbit");
+ assert(recolored.layout.tiles.every(t=>{
+  const prior=guide.tiles.find(x=>x.key===t.key);
+  return !prior||prior.number===t.number;
+ }));
+ // Stress invariants: separate rigorous algebra still works (verified
+ // above); organic sequences remain deterministic and never lose tiles or
+ // graph references, regardless of grammar, guide, radius or seed.
+ const organicKinds=new Set();
+ const observedSubgroups=new Set();
+ for(const family of k.KALEIDOSCOPE_FAMILIES)
+  for(const symmetry of k.KALEIDOSCOPE_SYMMETRIES)
+   for(const radius of [1,2,3,4,5]){
+    let prior=k.generateKaleidoscope({
+     radius,family,symmetry,seed:137,generation:0
+    });
+    let duplicate=prior;
+    let previous=null;
+    for(let i=0;i<12;i++){
+     const next=organic.evolveKaleidoscopeOrganically(prior,previous);
+     const again=organic.evolveKaleidoscopeOrganically(duplicate,previous);
+     assert.deepEqual(next,again,"Organic evolution must be deterministic");
+     const after=next.layout;
+     assert.equal(after.params.generation,prior.params.generation+1);
+     assert.equal(next.mutation.distance,1);
+     assert.notEqual(atomic.kaleidoStateSignature(prior),
+      atomic.kaleidoStateSignature(after),"Every Evolve must be perceptible");
+     assert(after.tiles.length>0&&after.tiles.length<after.cells.length);
+     assert.equal(new Set(after.tiles.map(t=>t.key)).size,after.tiles.length);
+     assert.equal(after.usedManifestations,
+      new Set(after.tiles.map(t=>t.number)).size);
+     const tileKeys=new Set(after.tiles.map(t=>t.key));
+     const cellKeys=new Set(after.cells.map(c=>c.key));
+     assert(after.tiles.every(t=>cellKeys.has(t.key)&&t.ring>0&&
+      t.paletteRow>=0&&t.paletteRow<12&&t.paletteCol>=0&&t.paletteCol<12));
+     assert(after.edges.every(e=>
+      (e.from==="0,0"||tileKeys.has(e.from))&&
+      (e.to==="0,0"||tileKeys.has(e.to))));
+     assert.equal(after.totalIntrinsicEnergy,after.tiles.reduce(
+      (n,t)=>n+2+Math.floor((t.number-1)/5)+(t.number-1)%5,0));
+     organicKinds.add(next.mutation.kind);
+     const match=next.mutation.detail.match(/sottogruppo (C2|C3|C6|D6)/);
+     assert(match,"Each organic macro-edit must identify its local subgroup");
+     observedSubgroups.add(match[1]);
+     previous=next.mutation;prior=after;duplicate=after;
+    }
+   }
+ assert(observedSubgroups.has("C2")&&observedSubgroups.has("C3"),
+  "Organic lineages must encounter both two- and three-tile subgroup edits");
+ assert(organicKinds.has("orbit")&&organicKinds.has("palette"),
+  "Organic Evolve must include births/removals and local palette edits");
+
  const app=await readFile("src/App.tsx","utf8");
  const ui=await readFile("src/experiments/KaleidoscopeLab.tsx","utf8");
  const renderer=await readFile("src/experiments/PolytronPeriodicLab.tsx","utf8");
