@@ -380,6 +380,59 @@ export function describeKaleidoAtomicDifference(
   a.symmetry!==b.symmetry?"symmetry":null
  ].filter(Boolean);
  if(changedParams.length>1)return null;
+ if(changedParams.length&&
+  (added.length||removed.length||edited.length)){
+  // A contextual edit may be paired with precisely ONE VISIBLE edit.
+  // This is a one-step MACRO edge, not two independent visual changes.
+  // Reconstruct a metadata-only intermediate state and independently
+  // verify the single visual operator without trusting the event label.
+  const context=changedParams[0];
+  if(context==="radius"){
+   if(Math.abs(a.radius-b.radius)!==1||edited.length||
+    (added.length>0&&removed.length>0))return null;
+   if(b.radius>a.radius&&added.length&&
+    added.every(t=>t.ring===b.radius)){
+    const stage=kaleidoRebuildLayout({...a,radius:b.radius},
+     before.tiles,{edges:before.edges,visualFamily:before.visualFamily});
+    const witness=describeKaleidoAtomicDifference(stage,after);
+    return witness?.kind==="orbit"?
+     {kind:"radius",affectedTiles:witness.affectedTiles}:null;
+   }
+   if(b.radius<a.radius&&removed.length&&
+    removed.every(t=>t.ring===a.radius)){
+    const stage=kaleidoRebuildLayout(a,after.tiles,{
+     edges:after.edges,visualFamily:before.visualFamily
+    });
+    const witness=describeKaleidoAtomicDifference(before,{
+     ...stage,params:{...stage.params,generation:b.generation}
+    });
+    return witness?.kind==="orbit"?
+     {kind:"radius",affectedTiles:witness.affectedTiles}:null;
+   }
+   if(b.radius<a.radius&&added.length){
+    const stage=kaleidoRebuildLayout({...a,radius:b.radius},
+     before.tiles,{edges:before.edges,visualFamily:before.visualFamily});
+    const witness=describeKaleidoAtomicDifference(stage,after);
+    return witness?.kind==="orbit"?
+     {kind:"radius",affectedTiles:witness.affectedTiles}:null;
+   }
+   return null;
+  }
+  if(context==="symmetry"){
+   if(!kaleidoAdjacentSymmetries(a.symmetry).includes(b.symmetry)||
+    !kaleidoCanAdoptSymmetry(before,b.symmetry))return null;
+  }else if(context!=="grammar")return null;
+  // Metadata switches preserve the entire pre-existing visual state;
+  // the single added orbit or changed attribute comes after adoption.
+  const stage=kaleidoRebuildLayout({...a,
+   family:b.family,symmetry:b.symmetry},before.tiles,{
+   edges:before.edges,visualFamily:before.visualFamily
+  });
+  const witness=describeKaleidoAtomicDifference(stage,after);
+  return witness&&["orbit","palette","period","group"].includes(witness.kind)?
+   {kind:context as KaleidoAtomicKind,
+    affectedTiles:witness.affectedTiles}:null;
+ }
  if(changedParams.length){
   if(added.length||removed.length||edited.length||
    !appearanceEqual(before,after)||!edgesIdentical(before,after))
