@@ -329,9 +329,15 @@ export function kaleidoOrganicCandidates(layout:KaleidoLayout){
     radius:layout.params.radius-1},layout.tiles)).some(isAdd))
    result.push({kind:"radius",delta:-1});
  }
- for(const to of kaleidoAdjacentSymmetries(layout.params.symmetry))
-  result.push({kind:"symmetry",to});
- for(const to of KALEIDOSCOPE_FAMILIES)
+ // Only advertise context edits if they can be coupled to a real
+ // visible edit. A partially occupied subgroup may block some options.
+ const canMakeVisible=(stage:KaleidoLayout)=>
+  visualCommands(stage).some(c=>c.kind!=="orbit"||c.action==="add");
+ for(const to of kaleidoAdjacentSymmetries(layout.params.symmetry)){
+  const stage=rebuild(layout,{...layout.params,symmetry:to},layout.tiles);
+  if(canMakeVisible(stage))result.push({kind:"symmetry",to});
+ }
+ if(canMakeVisible(layout))for(const to of KALEIDOSCOPE_FAMILIES)
   if(to!==layout.params.family)result.push({kind:"grammar",to});
  return result;
 }
