@@ -518,6 +518,146 @@ function hashWord(input:string){
  return h;
 }
 /**
+ * The primary one-edit API above remains available for primitive algebra
+ * and for verifying inverses. The PLAYER-FACING Evolve operates on one
+ * VISUAL edit, optionally bundled with a context change (radius, grammar,
+ * symmetry). These are explicit macro-edges in the research edit graph.
+ *
+ * In particular, "radius +1" now always creates a small symmetric motif
+ * in the newly revealed annulus. A downward radius move either removes
+ * its last occupied outer orbit or plants one visible inner orbit.
+ */
+function oneEditCount(layout:KaleidoLayout,command:KaleidoAtomicCommand){
+ if(command.kind==="orbit"){
+  return mutationOrbits(layout).find(o=>o.id===command.orbitId)?.cells.length??999;
+ }
+ if(command.kind==="palette")return layout.tiles.filter(t=>
+  t.paletteRow===command.row&&t.paletteCol===command.col).length;
+ if(command.kind==="period"||command.kind==="group")
+  return layout.tiles.filter(t=>t.number===command.number).length;
+ return 999;
+}
+function selectSmallVisible(
+ layout:KaleidoLayout,commands:KaleidoAtomicCommand[],
+ salt:string
+){
+ if(!commands.length)throw Error("No visible one-edit candidate");
+ const sorted=[...commands].sort((a,b)=>
+  oneEditCount(layout,a)-oneEditCount(layout,b)||
+  JSON.stringify(a).localeCompare(JSON.stringify(b)));
+ const fewest=oneEditCount(layout,sorted[0]);
+ // Keep a little variety without ever selecting a huge orbit when a
+ // much smaller symmetric orbit is available.
+ const comparable=sorted.filter(c=>oneEditCount(layout,c)<=fewest+2);
+ return comparable[hashWord(salt)%comparable.length];
+}
+function outerOrbits(layout:KaleidoLayout){
+ const set=new Set(layout.tiles.map(t=>t.key));
+ return mutationOrbits(layout).filter(o=>o.ring===layout.params.radius&&
+  set.has(o.cells[0].key));
+}
+function visibleRadiusShrinkAvailable(
+ layout:KaleidoLayout,playerKeys:readonly string[]
+){
+ const radius=layout.params.radius;
+ if(radius<=1||playerKeys.some(key=>
+  layout.cells.some(c=>c.key===key&&c.ring===radius)))return false;
+ const occupied=outerOrbits(layout);
+ if(occupied.length===1)
+  return layout.tiles.length>occupied[0].cells.length;
+ if(occupied.length>1)return false;
+ const inner=kaleidoOrbits(kaleidoPoints(radius-1),
+  layout.params.symmetry).filter(o=>o.ring>0);
+ const taken=new Set(layout.tiles.map(t=>t.key));
+ return inner.some(o=>!taken.has(o.cells[0].key));
+}
+function perceptibleCommands(
+ layout:KaleidoLayout,playerKeys:readonly string[]
+){
+ const candidates=kaleidoAtomicCandidates(layout,playerKeys)
+  .filter(c=>c.kind!=="radius"||c.delta>0);
+ if(visibleRadiusShrinkAvailable(layout,playerKeys))
+  candidates.push({kind:"radius",delta:-1});
+ return candidates;
+}
+/**
+ * The visible editor uses the same primitive transitions underneath,
+ * but NEVER exposes a metadata-only Evolve to the player.
+ */
+export function applyKaleidoPerceptibleMutation(
+ layout:KaleidoLayout,command:KaleidoAtomicCommand,
+ playerKeys:readonly string[]=[]
+):KaleidoMutationResult{
+ if(!perceptibleCommands(layout,playerKeys).some(c=>sameCommand(c,command)))
+  throw Error("Perceptible mutation is unavailable");
+ if(command.kind!=="radius"&&command.kind!=="grammar"&&
+  command.kind!=="symmetry")
+  return applyKaleidoAtomicMutation(layout,command,playerKeys);
+ const salt=kaleidoStateSignature(layout)+"|"+layout.params.generation+
+  "|"+JSON.stringify(command);
+ let context:KaleidoMutationResult;
+ let visible:KaleidoMutationResult;
+ if(command.kind==="radius"&&command.delta===-1&&
+  outerOrbits(layout).length===1){
+  const outer=outerOrbits(layout)[0];
+  visible=applyKaleidoAtomicMutation(layout,{
+   kind:"orbit",orbitId:outer.id,action:"remove"
+  },playerKeys);
+  context=applyKaleidoAtomicMutation(visible.layout,command,playerKeys);
+ }else{
+  context=applyKaleidoAtomicMutation(layout,command,playerKeys);
+  const candidates=kaleidoAtomicCandidates(context.layout,playerKeys);
+  let visualChoices:KaleidoAtomicCommand[];
+  if(command.kind==="radius"){
+   // On growth introduce precisely one small orbit of the NEW ring.
+   // On shrink with empty old outer ring, plant one free inner orbit.
+   visualChoices=candidates.filter(c=>c.kind==="orbit"&&
+    c.action==="add"&&
+    (command.delta<0||mutationOrbits(context.layout).find(o=>
+     o.id===c.orbitId)?.ring===context.layout.params.radius));
+  }else{
+   // Grammar/symmetry change may free smaller orbits; add one if
+   // available, or apply a single compatible +/-1 attribute shift.
+   // Pick a small symmetry-consistent class for visible continuity.
+   visualChoices=candidates.filter(c=>
+    c.kind==="palette"||c.kind==="period"||c.kind==="group"||
+    c.kind==="orbit"&&c.action==="add");
+  }
+  const choice=selectSmallVisible(context.layout,visualChoices,salt);
+  visible=applyKaleidoAtomicMutation(context.layout,choice,playerKeys);
+ }
+ // Primitive chain increments generation twice, yet the user made ONE
+ // Evolve. Collapse to generation +1 without recalculating the artwork.
+ const final=kaleidoRebuildLayout({
+  ...visible.layout.params,generation:layout.params.generation+1
+ },visible.layout.tiles,{
+  edges:visible.layout.edges,
+  visualFamily:layout.visualFamily??layout.params.family
+ });
+ const witness=describeKaleidoAtomicDifference(layout,final);
+ if(!witness||witness.kind!==command.kind||
+  witness.affectedTiles!==visible.mutation.affectedTiles)
+  throw Error("Perceptible evolution must contain exactly one visible edit");
+ return {
+  layout:final,mutation:{
+   generation:final.params.generation,
+   kind:command.kind,
+   label:context.mutation.kind==="radius"&&command.kind==="radius"?
+    context.mutation.label+" · "+visible.mutation.label:
+    command.kind==="radius"?
+     context.mutation.label+" · "+visible.mutation.label:
+     context.mutation.label+" · "+visible.mutation.label,
+   detail:context.mutation.detail+"; visibile: "+visible.mutation.detail,
+   affectedTiles:visible.mutation.affectedTiles,
+   distance:1,primitiveEdits:2,
+   visualKind:visible.mutation.kind as "orbit"|"palette"|"period"|"group",
+   fromSignature:kaleidoStateSignature(layout),
+   toSignature:kaleidoStateSignature(final)
+  }
+ };
+}
+
+/**
  * One deterministic operation. All seven classes remain eligible if legal.
  * The weights favor visible local changes over metadata-only transitions,
  * without looking at the response-quality scorer.
@@ -529,8 +669,8 @@ export function evolveKaleidoscopeAtomically(
  }
 ):KaleidoMutationResult{
  const playerKeys=options?.playerKeys??[];
- const commands=kaleidoAtomicCandidates(layout,playerKeys);
- if(!commands.length)throw Error("Kaleidoscope has no legal atomic edits");
+ const commands=perceptibleCommands(layout,playerKeys);
+ if(!commands.length)throw Error("Kaleidoscope has no legal perceptible edits");
  const kinds=KALEIDO_ATOMIC_KINDS.filter(k=>
   commands.some(c=>c.kind===k));
  const seed=layout.params.seed+"|"+layout.params.generation+"|"+
@@ -543,18 +683,22 @@ export function evolveKaleidoscopeAtomically(
   if(roll<0){chosenKind=kind;break;}
  }
  const subset=commands.filter(c=>c.kind===chosenKind);
- let selectedIndex=hashWord(seed+"|choice")%subset.length;
- let selected=applyKaleidoAtomicMutation(
-  layout,subset[selectedIndex],playerKeys);
+ // Smallest symmetry orbits are more legible than wholesale motif changes.
+ const local=chosenKind==="orbit"?
+  subset.filter(c=>oneEditCount(layout,c)<=Math.min(...subset.map(
+   p=>oneEditCount(layout,p)))+2):subset;
+ let selectedIndex=hashWord(seed+"|choice")%local.length;
+ let selected=applyKaleidoPerceptibleMutation(
+  layout,local[selectedIndex],playerKeys);
  // A deterministic one-step walk should normally avoid instant backtracking;
  // if another candidate is available, prefer it over reverting last Evolve.
  const previous=options?.previousMutation;
- if(previous&&previous.kind===chosenKind&&subset.length>1&&
+ if(previous&&previous.kind===chosenKind&&local.length>1&&
   selected.mutation.toSignature===previous.fromSignature){
-  for(let offset=1;offset<subset.length;offset++){
-   selectedIndex=(selectedIndex+1)%subset.length;
-   const alternative=applyKaleidoAtomicMutation(
-    layout,subset[selectedIndex],playerKeys);
+  for(let offset=1;offset<local.length;offset++){
+   selectedIndex=(selectedIndex+1)%local.length;
+   const alternative=applyKaleidoPerceptibleMutation(
+    layout,local[selectedIndex],playerKeys);
    if(alternative.mutation.toSignature!==previous.fromSignature){
     selected=alternative;break;
    }
