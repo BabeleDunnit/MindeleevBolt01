@@ -257,7 +257,10 @@ export function generateKaleidoscope(
  */
 export function kaleidoRebuildLayout(
  params:KaleidoParams,source:readonly KaleidoTile[],
- options?:{edges?:readonly KaleidoEdge[];visualFamily?:KaleidoFamily}
+ options?:{edges?:readonly KaleidoEdge[];visualFamily?:KaleidoFamily;
+  /** Organic edits keep subgroup motifs even when the guiding global orbit
+   * is temporarily broken. The strict generator never opts into this. */
+  allowPartialOrbits?:boolean}
 ):KaleidoLayout{
  validateParams(params);
  const points=kaleidoPoints(params.radius);
@@ -274,11 +277,12 @@ export function kaleidoRebuildLayout(
    !Number.isFinite(tile.angle)||typeof tile.mirrored!=="boolean")
    throw Error("Invalid atomic Kaleidoscope tile attributes");
   unique.add(tile.key);
-  return {...tile,...canonical,orbit:orbitByKey.get(tile.key)!,
+  return {...tile,...canonical,orbit:options?.allowPartialOrbits?
+   tile.orbit:orbitByKey.get(tile.key)!,
    dna:dnaFromPolitronNumber(tile.number)};
  });
  const byKey=new Map(tiles.map(t=>[t.key,t]));
- for(const orbit of groups){
+ if(!options?.allowPartialOrbits)for(const orbit of groups){
   const present=orbit.cells.map(c=>byKey.get(c.key));
   if(!present.some(Boolean))continue;
   if(present.some(t=>!t))throw Error("Atomic evolution broke an orbit");
