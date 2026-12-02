@@ -20,7 +20,7 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 import {polytronDestinationPaletteVisible} from "@/polytron/polytronChromaticaUsage";
 import {polytronNumberChangeVisible} from "@/polytron/polytronGeometricVisibility";
-import {kaleidoGuideCoherence} from "@/polytron/kaleidoscopeCoherence";
+import {kaleidoGuideCoherence,kaleidoGuideDebtDelta} from "@/polytron/kaleidoscopeCoherence";
 
 export type KaleidoSymmetryDiscipline="strict"|"organic";
 /** Actual global symmetry may be a proper dihedral subgroup, even
@@ -255,14 +255,20 @@ function previewVisible(layout:KaleidoLayout,command:VisualCommand):KaleidoLayou
  // Only displayed positions, shapes and colours matter to this score.
  return {...layout,tiles};
 }
-function debtAfter(layout:KaleidoLayout,command:VisualCommand){
- return kaleidoGuideCoherence(previewVisible(layout,command)).debt;
+function debtAfter(
+ layout:KaleidoLayout,command:VisualCommand,
+ baseline=kaleidoGuideCoherence(layout).debt
+){
+ const orbit=orbitOf(layout,command.subgroup,command.orbitId);
+ if(!orbit)throw Error("Missing organic subgroup orbit");
+ return baseline+kaleidoGuideDebtDelta(layout,previewVisible(layout,command),
+  orbit.cells.map(c=>c.key));
 }
 function isGuidedVisual(
  layout:KaleidoLayout,command:VisualCommand,strictContext=false,
  baseline=kaleidoGuideCoherence(layout).debt
 ):boolean{
- const after=debtAfter(layout,command);
+ const after=debtAfter(layout,command,baseline);
  if(after<=baseline+COHERENCE_EPS)return true;
  return !strictContext&&
   after<=KALEIDO_ORGANIC_COHERENCE_BUDGET+COHERENCE_EPS&&
@@ -290,7 +296,7 @@ function choose(
   const kindWeight=c.kind==="orbit"?5:
    c.kind==="palette"?4:3;
   // Repairs are preferred, but small organic deviations still occur.
-  const after="subgroup" in c?debtAfter(layout,c):baseline;
+  const after="subgroup" in c?debtAfter(layout,c,baseline):baseline;
   const delta=after-baseline;
   const preference=delta<-.001?2:delta>.001?1/(1+18*delta):1;
   return Math.max(1,Math.round(groupWeight*kindWeight*preference*10));
