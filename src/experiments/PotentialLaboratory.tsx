@@ -6,6 +6,7 @@ import {
 import {rcAxial,rcPolygon} from "@/polytron/rc01Board";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
+import {polytronChromaticaColorCount} from "@/polytron/polytronChromaticaUsage";
 import {LATIN_SOURCES,GREEK_DESTINATIONS} from "@/polytron/gradientPalettes";
 import {
  calculatePotentialRequest,potentialBudget,potentialCommittedEnergy,
@@ -358,8 +359,9 @@ export default function PotentialLaboratory(){
          {c.name}</option>)}
        </select>
       </label>
-      <label>Colore finale
-       <select disabled={!canEdit} value={selected.paletteCol}
+      <label>Colore finale {polytronChromaticaColorCount(selected.number)===1?"· invisibile":""}
+       <select disabled={!canEdit||polytronChromaticaColorCount(selected.number)===1}
+        value={selected.paletteCol}
         onChange={e=>modify(selected.number,selected.paletteRow,
          Number(e.target.value))}>
         {GREEK_DESTINATIONS.map((c,i)=><option key={i} value={i}>
