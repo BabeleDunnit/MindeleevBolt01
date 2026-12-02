@@ -607,6 +607,8 @@ try{
   reviewUi.includes('data-view-kind="solid"'),
   "Use authentic original 3D and flat tile views for request/response");
 
+ assert(ui.includes('data-kaleido-palette-rule="number-palette-v2"'),
+  "Resonance incremental mode must show the exact Polytronic palette class rule");
  assert(entry.includes("<ResonancePlayground key={calibrationSession} layout={scene.layout}")&&
   entry.includes("setScene({layout:generateKaleidoscope(params),origin:params,")&&
   entry.includes("history:[],undo:[]")&&
