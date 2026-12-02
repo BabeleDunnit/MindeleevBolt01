@@ -58,7 +58,7 @@ export function potentialKernel(distance:number):number{
 const sqr=(v:number)=>v*v;
 const SOURCE_LABS=LATIN_SOURCES.map(c=>oklab(c.hex));
 const DEST_LABS=GREEK_DESTINATIONS.map(c=>oklab(c.hex));
-const nearest=(v:readonly number[],colors:readonly number[][])=>{
+const nearest=(v:readonly number[],colors:readonly (readonly number[])[])=>{
  let best=0,bestDistance=Infinity;
  for(let i=0;i<colors.length;i++){
   const d=colors[i].reduce((sum,x,j)=>sum+sqr(x-v[j]),0);
