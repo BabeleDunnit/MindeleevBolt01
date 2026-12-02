@@ -44,6 +44,8 @@ jobs:
           node scripts/check-geometry-equivalence.mjs
           node scripts/check-shapedna-v2.mjs
           node scripts/check-shape-dna.mjs
+      - name: Potential Laboratory field, ideal Dance and budget regressions
+        run: node scripts/check-potential-lab.mjs
       - name: Kaleidoscope radius, symmetry, evolution and mobile UI
         run: |
           node scripts/check-kaleidoscope-lab.mjs
