@@ -60,13 +60,26 @@ function orbitDebt(tiles:KaleidoTile[],orbitSize:number){
  const same=Math.max(0,...classes.map(c=>c.count));
  return occupancy+(filled-same);
 }
+// A radius and guide always produce the same canonical hexagonal orbits.
+// Reuse those orbits across the many tentative candidates of one Evolve.
+const orbitsByGuide=new Map<string,ReturnType<typeof kaleidoOrbits>>();
+function cachedGuideOrbits(
+ layout:Pick<KaleidoLayout,"cells"|"params">,guide:KaleidoSymmetry
+){
+ const key=layout.params.radius+"|"+guide;
+ const cached=orbitsByGuide.get(key);
+ if(cached)return cached;
+ const orbits=kaleidoOrbits(layout.cells,guide);
+ orbitsByGuide.set(key,orbits);
+ return orbits;
+}
 export function kaleidoGuideCoherence(
  layout:Pick<KaleidoLayout,"cells"|"tiles"|"params">,
  guide:KaleidoSymmetry=layout.params.symmetry
 ):KaleidoGuideCoherence{
  const byKey=new Map(layout.tiles.map(t=>[t.key,t]));
  let difference=0,available=0,worstOrbit=0;
- for(const orbit of kaleidoOrbits(layout.cells,guide)){
+ for(const orbit of cachedGuideOrbits(layout,guide)){
   if(orbit.ring===0)continue;
   const members=orbit.cells.map(c=>byKey.get(c.key)).filter(
    (t):t is KaleidoTile=>!!t);
