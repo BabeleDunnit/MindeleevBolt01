@@ -115,6 +115,18 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### Classe atomica di palette: numero polytronico + colore — 2 dicembre 2026
+
+**Regola confermata dopo playtest:** avere la stessa palette **non** basta a rendere atomico un cambiamento cromatico simultaneo. Tutti i tile coinvolti dalla stessa mutazione atomica di palette devono condividere **sia il numero polytronico sia la coppia di palette iniziale/finale**. Una palette identica su Polytroni con numeri diversi rappresenta **classi di mutazione distinte**. Le mutazioni locali di sottogruppo in modalità organica devono rispettare lo stesso requisito.
+
+**Implementazione** in `experiment/kaleidoscope-radius`, commit [`a62d3ac`](https://github.com/BabeleDunnit/MindeleevBolt01/commit/a62d3aca4fea761b3e23b11b43b2368b5ecb995f) e test fino a [`2728a46`](https://github.com/BabeleDunnit/MindeleevBolt01/commit/2728a46d2e96e3072e8d537f61e988ca95e8c8b4):
+
+- `src/polytron/kaleidoscopeMutations.ts`: il comando atomico `palette` identifica `number,row,col,axis,delta`. Generazione dei candidati, applicazione, calcolo della dimensione visiva e verifica indipendente della distanza atomica raggruppano per **(numero polytronico, palette)**, non più per sola palette. Un colore di destinazione già usato da un numero *diverso* non impedisce l'operazione; la reversibilità impedisce soltanto di fondere due classi **dello stesso numero**. Le trasformazioni accorpate di contesto sono soggette alla medesima verifica.
+- `src/polytron/kaleidoscopeOrganic.ts`: le mutazioni locali di palette già richiedono omogeneità di **numero e palette** in tutti i membri del sottogruppo. Non è legale modificare l'intera orbita quando due sue porzioni hanno numeri differenti.
+- `scripts/check-kaleidoscope-lab.mjs`: regressioni mirate che riproducono il colore condiviso da più numeri; verificano che cambi **una sola classe**, che un cambiamento multi-numero non venga riconosciuto come edit atomico, che sia consentita la stessa palette di destinazione fra numeri diversi e che gli eventuali sottogruppi organici disomogenei non vengano selezionati.
+
+**Stato della verifica:** codice e test salvati nel ramo sperimentale. Il connettore restituisce gli SHA dei commit; l'esecuzione CI e la pubblicazione aggiornata **non risultano ancora confermate**. Nessuna modifica alle regole energetiche o di Resonance/RC01.
+
 ### Simmetria organica, sottogruppi locali e palette — 1 dicembre 2026
 
 **Decisione dell'autore:** una composizione con simmetria guida C6 può generare mutazioni C2 (2 tile) o C3 (3 tile), senza imporre a ogni mutazione la chiusura dell'intera orbita globale. Separare **simmetria guida** e **simmetria effettiva**, che può temporaneamente scendere e poi ricomporsi. Evitare che la stessa palette globale faccia cambiare colore a tile con numeri polytronici differenti in una sola mutazione locale.
