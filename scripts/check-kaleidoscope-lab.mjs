@@ -530,6 +530,32 @@ try{
   "Strict atomic palette edit must not recolor a different Polytron number");
  assert(strictEdited.mutation.detail.includes("#"+sameColor.number),
   "The edit ledger must identify the Polytronic-number class");
+ // A palette destination already occupied by a DIFFERENT number is
+ // legal: the inverse remains unambiguous in the (number, palette) graph.
+ const anotherNumberOnDestination=k.kaleidoRebuildLayout(
+  crafted.params,crafted.tiles.map(t=>groupB.has(t.key)?
+   {...t,paletteRow:sameColor.paletteRow+
+    (strictPalette.axis==="source"?strictPalette.delta:0),
+    paletteCol:sameColor.paletteCol+
+    (strictPalette.axis==="destination"?strictPalette.delta:0)}:t),{
+   edges:crafted.edges,visualFamily:crafted.visualFamily
+  });
+ assert(atomic.kaleidoAtomicCandidates(anotherNumberOnDestination).some(c=>
+  c.kind==="palette"&&c.number===strictPalette.number&&
+  c.row===strictPalette.row&&c.col===strictPalette.col&&
+  c.axis===strictPalette.axis&&c.delta===strictPalette.delta),
+  "A destination palette used by another Polytronic number must stay legal");
+ const legalWithSameDestination=atomic.applyKaleidoAtomicMutation(
+  anotherNumberOnDestination,strictPalette);
+ verifyAtomic(anotherNumberOnDestination,legalWithSameDestination);
+ assert(legalWithSameDestination.layout.tiles.filter(t=>
+  groupB.has(t.key)).every(t=>
+   t.number===differentNumber&&
+   t.paletteRow===sameColor.paletteRow+
+    (strictPalette.axis==="source"?strictPalette.delta:0)&&
+   t.paletteCol===sameColor.paletteCol+
+    (strictPalette.axis==="destination"?strictPalette.delta:0)),
+  "Independent number/palette classes must never merge just by color");
  // The former behavior, changing ALL tiles with a matching palette
  // regardless of Polytronic number, is specifically NOT a single edit.
  const mixedRow=sameColor.paletteRow+
