@@ -233,6 +233,63 @@ try{
     "DNA shifts must not mutate positions or colors");
   }
  }
+ // The Periodic Table counts REAL geometry-driven colours, not the
+ // number of swatches in a two-ended palette. The canonical cube #2 has
+ // one face class; the cuboctahedron #12 (ambo cube) has two.
+ const usageFile=join(root,"chromatica-color-usage.mjs");
+ await build({
+  entryPoints:["src/polytron/polytronChromaticaUsage.ts"],
+  outfile:usageFile,bundle:true,format:"esm",platform:"node",
+  packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
+ });
+ const chromatica=await import(pathToFileURL(usageFile).href);
+ assert.equal(chromatica.polytronChromaticaColorCount(2),1,
+  "A cube has one visible face colour in the Periodic Table");
+ assert.equal(chromatica.polytronChromaticaColorCount(12),2,
+  "An ambo cube has two geometric face-colour classes");
+ assert.equal(chromatica.polytronDestinationPaletteVisible(2),false);
+ assert.equal(chromatica.polytronDestinationPaletteVisible(12),true);
+ assert.equal(chromatica.polytronChromaticaColorCount(2),1,
+  "Repeated lookups must preserve the cached face count");
+ // Exactly the same validator is used in generator and Resonance modes.
+ const asOneColor=k.kaleidoRebuildLayout(initial.params,
+  initial.tiles.map(t=>({...t,number:2,paletteRow:4,paletteCol:4})),{
+   edges:initial.edges,visualFamily:initial.visualFamily
+  });
+ const monoCommands=atomic.kaleidoAtomicCandidates(asOneColor);
+ assert(!monoCommands.some(c=>c.kind==="palette"&&c.axis==="destination"),
+  "Strict generator MUST NOT propose invisible destination edits for #2");
+ assert(monoCommands.some(c=>c.kind==="palette"&&c.axis==="source"),
+  "Changing the SOURCE endpoint remains visible for a monochrome Polytron");
+ const illegalDestination=k.kaleidoRebuildLayout({
+  ...asOneColor.params,generation:asOneColor.params.generation+1
+ },asOneColor.tiles.map(t=>({...t,paletteCol:5})),{
+  edges:asOneColor.edges,visualFamily:asOneColor.visualFamily
+ });
+ assert.equal(atomic.describeKaleidoAtomicDifference(
+  asOneColor,illegalDestination),null,
+  "An invisible destination-only metadata shift is NOT one atomic edit");
+ assert.equal(atomic.kaleidoAtomicEditDistance(
+  asOneColor,illegalDestination),null);
+ assert.throws(()=>atomic.applyKaleidoAtomicMutation(asOneColor,{
+  kind:"palette",row:4,col:4,number:2,axis:"destination",delta:1
+ }),/unavailable/);
+ const visibleSource=monoCommands.find(c=>
+  c.kind==="palette"&&c.axis==="source"&&c.delta===1);
+ assert(visibleSource);
+ verifyAtomic(asOneColor,atomic.applyKaleidoAtomicMutation(
+  asOneColor,visibleSource));
+ const asTwoColors=k.kaleidoRebuildLayout(initial.params,
+  asOneColor.tiles.map(t=>({...t,number:12})),{
+   edges:initial.edges,visualFamily:initial.visualFamily
+  });
+ const visibleDestination=atomic.kaleidoAtomicCandidates(asTwoColors).find(c=>
+  c.kind==="palette"&&c.axis==="destination"&&c.delta===1);
+ assert(visibleDestination,
+  "Destination palette edits must remain available for multi-colour #12");
+ verifyAtomic(asTwoColors,atomic.applyKaleidoAtomicMutation(
+  asTwoColors,visibleDestination));
+
  // Reversibility: no merging of palette/number classes is permitted.
  for(const cmd of commands.filter(c=>
   c.kind==="palette"||c.kind==="group"||c.kind==="period")){
@@ -398,6 +455,27 @@ try{
   packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
  });
  const organic=await import(pathToFileURL(organicFile).href);
+ // Organic candidate selection obeys the SAME Periodic Table colour
+ // count and refuses an explicitly requested invisible subgroup change.
+ const organicMono=organic.kaleidoOrganicCandidates(asOneColor);
+ assert(!organicMono.some(c=>c.kind==="palette"&&c.axis==="destination"),
+  "Organic subgroups must not offer invisible destination palette edits");
+ const organicVisibleSource=organicMono.find(c=>
+  c.kind==="palette"&&c.axis==="source");
+ assert(organicVisibleSource);
+ const organicSourceResult=organic.applyKaleidoOrganicMutation(
+  asOneColor,organicVisibleSource);
+ assert(organicSourceResult.layout.tiles.length===asOneColor.tiles.length);
+ assert(organicSourceResult.mutation.affectedTiles>0);
+ const organicDual=organic.kaleidoOrganicCandidates(asTwoColors);
+ assert(organicDual.some(c=>c.kind==="palette"&&c.axis==="destination"),
+  "Organic multi-colour subgroups must still offer destination changes");
+ assert.throws(()=>organic.applyKaleidoOrganicMutation(asOneColor,{
+  kind:"palette",axis:"destination",delta:1,subgroup:"C2",
+  orbitId:k.kaleidoOrbits(asOneColor.cells,"C2").find(o=>o.ring>0&&
+   o.cells.every(c=>asOneColor.tiles.some(t=>t.key===c.key))).id
+ }),/unavailable/);
+
  assert.deepEqual(organic.kaleidoLocalSubgroups("C6"),["C2","C3","C6"]);
  assert.deepEqual(organic.kaleidoLocalSubgroups("D6"),["C2","C3","C6","D6"]);
  const guide=k.generateKaleidoscope({
@@ -731,6 +809,9 @@ try{
   ui.includes("lastAtomicMutation={scene.history[scene.history.length-1]??null}")&&
   ui.includes("mutationHistory={scene.history}")&&
   ui.includes('data-kaleido-palette-rule="number-palette-v2"')&&
+  ui.includes("export const KALEIDOSCOPE_LAB_BUILD_VERSION=1")&&
+  (ui.match(/className="kaleido-tab-version"/g)||[]).length===4&&
+  css.includes(".kaleido-mode-switch .kaleido-tab-version")&&
   ui.includes('visualFamily==="metatron"')&&
   resonanceUi.includes("const recipeKey=String(layout.params.seed)")&&
   resonanceUi.includes("onEvolve(pawns.map(p=>p.key))")&&
