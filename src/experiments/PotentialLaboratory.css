@@ -31,7 +31,10 @@
 .potential-polytron{position:absolute;transform:translate(-50%,-50%);pointer-events:none;
  animation:potential-arrival .48s cubic-bezier(.15,.83,.3,1.04) both}
 @keyframes potential-arrival{
- from{opacity:0;transform:translate(-50%,-62%) scale(.12)}
+ /* Each projected Polytron travels from the Mutatron nucleus to its
+    calculated ideal cell; positions interpolate through the real DOM
+    viewport used by the shared 3D renderer, not through an SVG impostor. */
+ from{left:50%;top:50%;opacity:.08;transform:translate(-50%,-50%) scale(.25)}
  to{opacity:1;transform:translate(-50%,-50%) scale(1)}
 }
 .potential-hit{position:absolute;transform:translate(-50%,-50%);
