@@ -394,6 +394,8 @@ export function applyKaleidoOrganicMutation(
   generation:layout.params.generation+1}};
  const fromSignature=kaleidoStateSignature(layout);
  const toSignature=kaleidoStateSignature(after);
+ const oldCoherence=kaleidoGuideCoherence(layout,after.params.symmetry);
+ const newCoherence=kaleidoGuideCoherence(after);
  if(fromSignature===toSignature||after.tiles.length===0)
   throw Error("Organic evolution must change the visible artwork");
  const contextual=command.kind==="radius"||command.kind==="symmetry"||
@@ -403,7 +405,8 @@ export function applyKaleidoOrganicMutation(
   generation:after.params.generation,kind,
   label:contextual?contextLabel+" · "+visible.label:visible.label,
   detail:(contextual?contextLabel+"; visibile: ":"")+visible.detail+
-   " · simmetria effettiva "+kaleidoEffectiveSymmetry(after),
+   " · simmetria effettiva "+kaleidoEffectiveSymmetry(after)+
+   " · coerenza guida "+oldCoherence.percent+"% → "+newCoherence.percent+"%",
   affectedTiles:visible.affected,distance:1,
   primitiveEdits:contextual?2:1,visualKind:visible.visualKind,
   fromSignature,toSignature
