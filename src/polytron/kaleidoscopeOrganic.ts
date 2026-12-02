@@ -102,9 +102,9 @@ const compatible=(tiles:KaleidoTile[])=>tiles.length>0&&
  tiles.every(t=>t.number===tiles[0].number&&
   t.paletteRow===tiles[0].paletteRow&&
   t.paletteCol===tiles[0].paletteCol);
-function visualCommands(layout:KaleidoLayout):KaleidoOrganicCommand[]{
+function visualCommands(layout:KaleidoLayout):VisualCommand[]{
  const byKey=new Map(layout.tiles.map(t=>[t.key,t]));
- const result:KaleidoOrganicCommand[]=[];
+ const result:VisualCommand[]=[];
  for(const subgroup of kaleidoLocalSubgroups(layout.params.symmetry))
   for(const orbit of kaleidoOrbits(layout.cells,subgroup).filter(o=>o.ring>0)){
    const current=orbit.cells.map(c=>byKey.get(c.key)).filter(
@@ -363,7 +363,7 @@ export function applyKaleidoOrganicMutation(
    const stage=rebuild(layout,{...layout.params,
     radius:layout.params.radius+command.delta,
     generation:layout.params.generation+1},layout.tiles);
-   const options=visualCommands(stage).filter(c=>isAdd(c)&&
+   const options=guidedVisualCommands(stage).filter(c=>isAdd(c)&&
     (command.delta<0||orbitOf(stage,c.subgroup,c.orbitId)?.ring===
      stage.params.radius));
    visible=applyVisible(stage,choose(stage,options,
@@ -375,15 +375,17 @@ export function applyKaleidoOrganicMutation(
   const nextParams={...layout.params,generation:layout.params.generation+1,
    ...(command.kind==="symmetry"?{symmetry:command.to}:{family:command.to})};
   const stage=rebuild(layout,nextParams,layout.tiles);
-  const options=visualCommands(stage).filter(c=>
+  const options=guidedVisualCommands(stage,true).filter(c=>
    c.kind!=="orbit"||c.action==="add");
   visible=applyVisible(stage,choose(stage,options,
-   kaleidoStateSignature(layout)+"|"+JSON.stringify(command)));
+   kaleidoStateSignature(layout)+"|"+JSON.stringify(command),true));
   after=visible.layout;
   contextLabel=command.kind==="symmetry"?
    "Simmetria guida "+layout.params.symmetry+" → "+command.to:
    "Grammatica "+layout.params.family+" → "+command.to;
  }else{
+  if(!("subgroup" in command)||!isGuidedVisual(layout,command))
+   throw Error("Organic mutation exceeds the visual symmetry coherence budget");
   visible=applyVisible(layout,command);
   after=visible.layout;
  }
@@ -408,21 +410,22 @@ export function applyKaleidoOrganicMutation(
  }};
 }
 export function kaleidoOrganicCandidates(layout:KaleidoLayout){
- const result:KaleidoOrganicCommand[]=[...visualCommands(layout)];
+ const result:KaleidoOrganicCommand[]=[...guidedVisualCommands(layout)];
  if(layout.params.radius<KALEIDOSCOPE_MAX_RADIUS)
   result.push({kind:"radius",delta:1});
  if(layout.params.radius>1){
   const outer=outerOccupation(layout);
   if(outer.length?!!shrinkRemoval(layout):
    // Shrinking an empty annulus must still reveal one visible edit.
-   visualCommands(rebuild(layout,{...layout.params,
+   guidedVisualCommands(rebuild(layout,{...layout.params,
     radius:layout.params.radius-1},layout.tiles)).some(isAdd))
    result.push({kind:"radius",delta:-1});
  }
  // Only advertise context edits if they can be coupled to a real
  // visible edit. A partially occupied subgroup may block some options.
  const canMakeVisible=(stage:KaleidoLayout)=>
-  visualCommands(stage).some(c=>c.kind!=="orbit"||c.action==="add");
+  guidedVisualCommands(stage,true).some(c=>
+   c.kind!=="orbit"||c.action==="add");
  for(const to of kaleidoAdjacentSymmetries(layout.params.symmetry)){
   const stage=rebuild(layout,{...layout.params,symmetry:to},layout.tiles);
   if(canMakeVisible(stage))result.push({kind:"symmetry",to});
