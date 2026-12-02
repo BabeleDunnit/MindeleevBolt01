@@ -19,6 +19,7 @@ import {rcRing} from "@/polytron/rc01Board";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 import {polytronDestinationPaletteVisible} from "@/polytron/polytronChromaticaUsage";
+import {polytronNumberChangeVisible} from "@/polytron/polytronGeometricVisibility";
 
 export const KALEIDO_ATOMIC_KINDS=[
  "palette","period","group","orbit","radius","symmetry","grammar"
@@ -152,12 +153,13 @@ function availableNumberCommands(layout:KaleidoLayout):
  for(const number of numbers){
   for(const delta of [-1,1] as const){
    const toPeriod=number+delta*5;
-   if(toPeriod>=1&&Number.isSafeInteger(toPeriod)&&!numbers.has(toPeriod))
+   if(toPeriod>=1&&Number.isSafeInteger(toPeriod)&&!numbers.has(toPeriod)&&
+    polytronNumberChangeVisible(number,toPeriod))
     result.push({kind:"period",number,delta});
    const group=groupOf(number);
    const toGroup=number+delta;
    if(group+delta>=1&&group+delta<=5&&
-    !numbers.has(toGroup))
+    !numbers.has(toGroup)&&polytronNumberChangeVisible(number,toGroup))
     result.push({kind:"group",number,delta});
   }
  }
@@ -516,6 +518,10 @@ export function describeKaleidoAtomicDifference(
  const isPeriod=Math.abs(numberDelta)===5;
  if(isPeriod?groupOf(target.number)!==groupOf(first.number):
   periodOf(target.number)!==periodOf(first.number))return null;
+ // As in the Periodic Table's "Earlier equivalents": two different
+ // ConwayDNA recipes may describe EXACTLY the same geometry. Such an
+ // identity change is never a visible one-edit evolution.
+ if(!polytronNumberChangeVisible(first.number,target.number))return null;
  const sameClass=before.tiles.filter(t=>t.number===first.number);
  if(sameClass.length!==edited.length||edited.some(t=>
   t.number!==first.number||
