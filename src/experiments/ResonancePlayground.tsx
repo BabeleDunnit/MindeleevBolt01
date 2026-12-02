@@ -719,6 +719,10 @@ export default function ResonancePlayground({
      <option value="artistic">Artistica originale</option>
     </select>
     {evolutionMode==="atomic"&&<>
+     <small data-kaleido-palette-rule="number-palette-v2">
+      Palette atomica: una sola classe di tile con lo stesso numero polytronico
+      e la stessa palette iniziale. Il colore da solo non basta.
+     </small>
      <div className="resonance-atomic-last">
       {lastAtomicMutation?<>
        <strong>{lastAtomicMutation.label} · distanza macro 1</strong>
