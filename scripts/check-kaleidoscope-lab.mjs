@@ -809,7 +809,7 @@ try{
   ui.includes("lastAtomicMutation={scene.history[scene.history.length-1]??null}")&&
   ui.includes("mutationHistory={scene.history}")&&
   ui.includes('data-kaleido-palette-rule="number-palette-v2"')&&
-  /^export const KALEIDOSCOPE_LAB_BUILD_VERSION=[1-9]\\d*;$/m.test(ui)&&
+  /^export const KALEIDOSCOPE_LAB_BUILD_VERSION=[1-9]\d*;$/m.test(ui)&&
   (ui.match(/className="kaleido-tab-version"/g)||[]).length===4&&
   css.includes(".kaleido-mode-switch .kaleido-tab-version")&&
   ui.includes('visualFamily==="metatron"')&&
