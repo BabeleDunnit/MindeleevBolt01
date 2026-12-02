@@ -25,7 +25,8 @@ export const KALEIDO_ATOMIC_KINDS=[
 export type KaleidoAtomicKind=(typeof KALEIDO_ATOMIC_KINDS)[number];
 export type KaleidoEvolutionMode="artistic"|"atomic";
 export type KaleidoAtomicCommand=
- | {kind:"palette";row:number;col:number;axis:"source"|"destination";delta:-1|1}
+ | {kind:"palette";row:number;col:number;number:number;
+    axis:"source"|"destination";delta:-1|1}
  | {kind:"period"|"group";number:number;delta:-1|1}
  | {kind:"orbit";orbitId:string;action:"add"|"remove"}
  | {kind:"radius";delta:-1|1}
@@ -121,17 +122,20 @@ function mutationOrbits(layout:KaleidoLayout){
 }
 function availablePaletteCommands(layout:KaleidoLayout):
  KaleidoAtomicCommand[]{
+ // A palette class is defined by the FULL (polytronic number, row, col)
+ // identity. Sharing only the colors is not enough for one atomic edit.
  const colors=new Map(layout.tiles.map(t=>[
-  t.paletteRow+","+t.paletteCol,
-  {row:t.paletteRow,col:t.paletteCol}
+  t.number+","+t.paletteRow+","+t.paletteCol,
+  {number:t.number,row:t.paletteRow,col:t.paletteCol}
  ] as const));
  const result:KaleidoAtomicCommand[]=[];
  for(const color of colors.values())for(const axis of
   ["source","destination"] as const)for(const delta of [-1,1] as const){
   const row=color.row+(axis==="source"?delta:0);
   const col=color.col+(axis==="destination"?delta:0);
-  if(row<0||row>=12||col<0||col>=12||colors.has(row+","+col))
-   continue; // Avoid merging classes: every edit remains reversible.
+  if(row<0||row>=12||col<0||col>=12||
+   colors.has(color.number+","+row+","+col))
+   continue; // Do not merge two classes of the SAME Polytron number.
   result.push({kind:"palette",...color,axis,delta});
  }
  return result;
@@ -257,14 +261,16 @@ export function applyKaleidoAtomicMutation(
    const nextRow=command.row+(command.axis==="source"?command.delta:0);
    const nextCol=command.col+(command.axis==="destination"?command.delta:0);
    tiles=tiles.map(t=>{
-    if(t.paletteRow!==command.row||t.paletteCol!==command.col)return t;
+    if(t.number!==command.number||
+     t.paletteRow!==command.row||t.paletteCol!==command.col)return t;
     affectedTiles++;
     return {...t,paletteRow:nextRow,paletteCol:nextCol};
    });
    label="Palette "+(command.axis==="source"?"iniziale":"finale")+
     " "+(command.delta>0?"+1":"−1");
-   detail="("+command.row+","+command.col+") → ("+
-    nextRow+","+nextCol+") · "+affectedTiles+" tile con la stessa palette";
+   detail="#"+command.number+" · ("+command.row+","+command.col+") → ("+
+    nextRow+","+nextCol+") · "+affectedTiles+
+    " tile con lo stesso numero polytronico e la stessa palette";
    break;
   }
   case "period":
@@ -469,7 +475,8 @@ export function describeKaleidoAtomicDifference(
  if(!edited.length)return null;
  if(edited.some(t=>t.angle!==byAfter.get(t.key)!.angle||
   t.mirrored!==byAfter.get(t.key)!.mirrored))return null;
- // Exactly one full palette equivalence class moves one endpoint by ±1.
+ // A full (number, palette) equivalence class moves one endpoint by ±1.
+ // Multiple palette-matched tiles with DIFFERENT numbers are separate edits.
  const first=edited[0],target=byAfter.get(first.key)!;
  const movedColor=first.paletteRow!==target.paletteRow||
   first.paletteCol!==target.paletteCol;
@@ -480,8 +487,12 @@ export function describeKaleidoAtomicDifference(
   if((Math.abs(deltaRow)===1&&deltaCol===0)||
    (Math.abs(deltaCol)===1&&deltaRow===0)){
    const sameClass=before.tiles.filter(t=>
+    t.number===first.number&&
     t.paletteRow===first.paletteRow&&t.paletteCol===first.paletteCol);
+   // A simultaneous palette change involving different polytronic numbers
+   // is NEVER atomic, even if both numbers started with identical colors.
    if(sameClass.length===edited.length&&edited.every(t=>
+    t.number===first.number&&
     t.paletteRow===first.paletteRow&&t.paletteCol===first.paletteCol&&
     byAfter.get(t.key)!.paletteRow===target.paletteRow&&
     byAfter.get(t.key)!.paletteCol===target.paletteCol))
@@ -532,6 +543,7 @@ function oneEditCount(layout:KaleidoLayout,command:KaleidoAtomicCommand){
   return mutationOrbits(layout).find(o=>o.id===command.orbitId)?.cells.length??999;
  }
  if(command.kind==="palette")return layout.tiles.filter(t=>
+  t.number===command.number&&
   t.paletteRow===command.row&&t.paletteCol===command.col).length;
  if(command.kind==="period"||command.kind==="group")
   return layout.tiles.filter(t=>t.number===command.number).length;
