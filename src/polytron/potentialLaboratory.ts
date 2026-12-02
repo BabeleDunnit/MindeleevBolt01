@@ -245,8 +245,6 @@ export function scorePotentialResponse(
  const interactions=idealPairs.length?idealPairs.reduce((sum,[a,b])=>{
   const pa=current.get(a.key),pb=current.get(b.key);
   if(!pa||!pb)return sum;
-  const agreement=groupOf(pa.number)===groupOf(pb.number)===
-   (groupOf(a.number)===groupOf(b.number));
   const harmony=(groupOf(pa.number)===groupOf(pb.number))===
    (groupOf(a.number)===groupOf(b.number));
   const coupling=harmony?1:.42;
