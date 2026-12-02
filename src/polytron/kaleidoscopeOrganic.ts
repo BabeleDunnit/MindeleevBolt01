@@ -20,6 +20,7 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 import {polytronDestinationPaletteVisible} from "@/polytron/polytronChromaticaUsage";
 import {polytronNumberChangeVisible} from "@/polytron/polytronGeometricVisibility";
+import {kaleidoGuideCoherence} from "@/polytron/kaleidoscopeCoherence";
 
 export type KaleidoSymmetryDiscipline="strict"|"organic";
 /** Actual global symmetry may be a proper dihedral subgroup, even
@@ -223,19 +224,78 @@ function newborns(layout:KaleidoLayout,orbit:KaleidoOrbit,
    angle:-transform.rotation*Math.PI/3,mirrored:transform.mirrored};
  })};
 }
+/**
+ * Organic local motifs may deviate slightly from the generative guide.
+ * When debt exceeds this budget, only neutral or repairing edits are legal.
+ * A change of guide itself may never INCREASE debt relative to the NEW guide.
+ */
+export const KALEIDO_ORGANIC_COHERENCE_BUDGET=.27;
+export const KALEIDO_ORGANIC_MAX_DEBT_STEP=.14;
+const COHERENCE_EPS=1e-9;
+type VisualCommand=Extract<KaleidoOrganicCommand,{subgroup:KaleidoSymmetry}>;
+function previewVisible(layout:KaleidoLayout,command:VisualCommand):KaleidoLayout{
+ const orbit=orbitOf(layout,command.subgroup,command.orbitId);
+ if(!orbit)throw Error("Missing organic subgroup orbit");
+ const keys=new Set(orbit.cells.map(c=>c.key));
+ let tiles:KaleidoTile[];
+ if(command.kind==="orbit"){
+  tiles=command.action==="add"?
+   [...layout.tiles,...newborns(layout,orbit,command.subgroup).tiles]:
+   layout.tiles.filter(t=>!keys.has(t.key));
+ }else{
+  tiles=layout.tiles.map(t=>{
+   if(!keys.has(t.key))return t;
+   if(command.kind==="palette")return command.axis==="source"?
+    {...t,paletteRow:t.paletteRow+command.delta}:
+    {...t,paletteCol:t.paletteCol+command.delta};
+   const number=t.number+command.delta*(command.kind==="period"?5:1);
+   return {...t,number,dna:dnaFromPolitronNumber(number)};
+  });
+ }
+ // Only displayed positions, shapes and colours matter to this score.
+ return {...layout,tiles};
+}
+function debtAfter(layout:KaleidoLayout,command:VisualCommand){
+ return kaleidoGuideCoherence(previewVisible(layout,command)).debt;
+}
+function isGuidedVisual(
+ layout:KaleidoLayout,command:VisualCommand,strictContext=false,
+ baseline=kaleidoGuideCoherence(layout).debt
+):boolean{
+ const after=debtAfter(layout,command);
+ if(after<=baseline+COHERENCE_EPS)return true;
+ return !strictContext&&
+  after<=KALEIDO_ORGANIC_COHERENCE_BUDGET+COHERENCE_EPS&&
+  after-baseline<=KALEIDO_ORGANIC_MAX_DEBT_STEP+COHERENCE_EPS;
+}
+function guidedVisualCommands(layout:KaleidoLayout,strictContext=false){
+ const options=visualCommands(layout);
+ const baseline=kaleidoGuideCoherence(layout).debt;
+ return options.filter(c=>isGuidedVisual(
+  layout,c,strictContext,baseline));
+}
 function choose(
- layout:KaleidoLayout,options:KaleidoOrganicCommand[],salt:string
+ layout:KaleidoLayout,options:KaleidoOrganicCommand[],salt:string,
+ strictContext=false
 ){
  if(!options.length)throw Error("No organic visible edit available");
+ const baseline=kaleidoGuideCoherence(layout).debt;
+ const admissible=options.filter(c=>!("subgroup" in c)||
+  isGuidedVisual(layout,c,strictContext,baseline));
+ if(!admissible.length)throw Error("No symmetry-coherent visual edit available");
  // Favor 2/3-cell subgroups without forbidding large symmetric events.
  const weight=(c:KaleidoOrganicCommand)=>{
   const s="subgroup" in c?c.subgroup:layout.params.symmetry;
   const groupWeight=s==="C2"||s==="C3"?5:1;
   const kindWeight=c.kind==="orbit"?5:
    c.kind==="palette"?4:3;
-  return groupWeight*kindWeight;
+  // Repairs are preferred, but small organic deviations still occur.
+  const after="subgroup" in c?debtAfter(layout,c):baseline;
+  const delta=after-baseline;
+  const preference=delta<-.001?2:delta>.001?1/(1+18*delta):1;
+  return Math.max(1,Math.round(groupWeight*kindWeight*preference*10));
  };
- const sorted=[...options].sort((a,b)=>
+ const sorted=[...admissible].sort((a,b)=>
   JSON.stringify(a).localeCompare(JSON.stringify(b)));
  let roll=hashWord(salt)%sorted.reduce((n,c)=>n+weight(c),0);
  for(const command of sorted){
