@@ -7,6 +7,15 @@
 .kaleido-app button,.kaleido-app select,.kaleido-app input{
  font:inherit
 }
+/* Build revision belongs to the deployed lab, not to the Review data schema.
+ * The same token on every navigation button exposes stale cached bundles.
+ */
+.kaleido-mode-switch .kaleido-tab-version{
+ display:inline-block;margin-left:5px;font-size:10px;font-weight:800;
+ font-variant-numeric:tabular-nums;letter-spacing:.025em;opacity:.78;
+ white-space:nowrap;vertical-align:baseline;
+}
+
 .kaleido-header{
  display:flex;justify-content:space-between;align-items:flex-start;
  gap:18px;max-width:1320px;margin:0 auto 18px
