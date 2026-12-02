@@ -434,7 +434,7 @@ export default function KaleidoscopeLab(){
     </section>
     <section className="kaleido-control-block">
      <label htmlFor="kaleido-symmetry" className="kaleido-field-label">
-      Simmetria matematica</label>
+      {organicGenerator?"Simmetria guida":"Simmetria matematica (rigorosa)"}</label>
      <select id="kaleido-symmetry" value={symmetry}
       onChange={e=>configure({symmetry:e.target.value as KaleidoSymmetry})}>
       {KALEIDOSCOPE_SYMMETRIES.map(sym=><option key={sym} value={sym}>
