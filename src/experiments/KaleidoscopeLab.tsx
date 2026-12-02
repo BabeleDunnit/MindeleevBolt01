@@ -3,6 +3,7 @@ import {SharedPeriodic3D} from "@/experiments/PolytronPeriodicLab";
 import ResonancePlayground from "@/experiments/ResonancePlayground";
 import ResonanceReviewLab from "@/experiments/ResonanceReviewLab";
 import ResonanceCompositionExplorer from "@/experiments/ResonanceCompositionExplorer";
+import PotentialLaboratory from "@/experiments/PotentialLaboratory";
 import type {ResonanceCalibrationPreset} from "@/polytron/resonanceCalibration";
 import {gradientPair,LATIN_SOURCES,GREEK_DESTINATIONS} from "@/polytron/gradientPalettes";
 import {rcAxial,rcPolygon} from "@/polytron/rc01Board";
@@ -38,7 +39,7 @@ const SYMMETRY_LABELS:Record<KaleidoSymmetry,string>={
  * same build number so stale browser sessions are immediately recognizable.
  * This is independent of the Review archive DATA schema version.
  */
-export const KALEIDOSCOPE_LAB_BUILD_VERSION=4;
+export const KALEIDOSCOPE_LAB_BUILD_VERSION=5;
 const BASE=import.meta.env.BASE_URL;
 const DEFAULT_PARAMS:KaleidoParams={
  radius:2,family:"metatron",symmetry:"D6",seed:137,generation:0
@@ -95,10 +96,10 @@ export default function KaleidoscopeLab(){
   if(typeof window==="undefined"||typeof window.matchMedia!=="function")return true;
   return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
  });
- const [mode,setMode]=useState<"generator"|"resonance"|"explorer"|"review">(()=>{
+ const [mode,setMode]=useState<"generator"|"resonance"|"potential"|"explorer"|"review">(()=>{
   if(typeof window==="undefined")return "generator";
   const requested=new URLSearchParams(window.location.search).get("mode");
-  return requested==="resonance"||requested==="review"||requested==="explorer"?requested:"generator";
+  return requested==="resonance"||requested==="review"||requested==="explorer"||requested==="potential"?requested:"generator";
  });
  const organicGenerator=mode==="generator"&&symmetryDiscipline==="organic";
  const activeScene=organicGenerator?organicScene:scene;
@@ -227,13 +228,16 @@ export default function KaleidoscopeLab(){
    <button className={mode==="resonance"?"active":""}
     aria-pressed={mode==="resonance"} onClick={()=>setMode("resonance")}>
     Resonance Playground <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
+   <button className={mode==="potential"?"active":""}
+    aria-pressed={mode==="potential"} onClick={()=>setMode("potential")}>
+    Potential Laboratory <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
    <button className={mode==="explorer"?"active":""}
     aria-pressed={mode==="explorer"} onClick={()=>setMode("explorer")}>
     Esplora e confronta <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
    <button className={mode==="review"?"active":""}
     aria-pressed={mode==="review"} onClick={()=>setMode("review")}>
     Archivio voti v1 <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
-   <small>Versione build comune alle quattro schede; incrementata a ogni revisione.
+   <small>Versione build comune alle cinque schede; incrementata a ogni revisione.
     Il v1 dell’Archivio indica invece il formato dei dati salvati.</small>
   </div>
   <div style={{display:mode==="generator"?"block":"none"}}>
@@ -500,6 +504,7 @@ export default function KaleidoscopeLab(){
     onPawnKeysChange={keys=>{playerKeysRef.current=keys;}}
     onLoadPreset={loadCalibrationPreset}/>
   </div>
+  {mode==="potential"&&<PotentialLaboratory/>}
   {mode==="explorer"&&<ResonanceCompositionExplorer
    rotatePolytrons={rotateExplorer} onRotatePolytronsChange={setRotateExplorer}/>}
   {mode==="review"&&<ResonanceReviewLab/>}
@@ -513,6 +518,8 @@ export default function KaleidoscopeLab(){
    La modalità organica distingue la simmetria guida da quella effettiva e
    permette motivi locali C2/C3 anche sotto C6. Il Resonance Playground
    continua a usare un percorso rigoroso distinto.
+   Il Potential Laboratory è un esperimento separato: soluzione ideale virtuale,
+   budget di capacità e compromessi strategici, senza accrediti ENERGY reali.
    Nel Resonance Playground i tiles sono indizi e i Polytroni acquistati
    costituiscono una composizione distinta; budget, ricompense e analisi della
    difficoltà sono ancora regole sperimentali, non una release candidate.
