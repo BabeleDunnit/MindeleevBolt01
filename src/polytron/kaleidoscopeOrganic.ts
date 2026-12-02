@@ -255,14 +255,37 @@ function previewVisible(layout:KaleidoLayout,command:VisualCommand):KaleidoLayou
  // Only displayed positions, shapes and colours matter to this score.
  return {...layout,tiles};
 }
+// One Evolve may score the same immutable state several times (candidate
+// enumeration, selection and validation, plus deterministic regression twins).
+// Memoize actual scores, never the chosen random-looking transition.
+const debtScoreCache=new Map<string,Map<string,number>>();
+const MAX_SCORING_SCENES=12;
 function debtAfter(
  layout:KaleidoLayout,command:VisualCommand,
  baseline=kaleidoGuideCoherence(layout).debt
 ){
+ const signature=kaleidoStateSignature(layout);
+ let scores=debtScoreCache.get(signature);
+ if(!scores){
+  if(debtScoreCache.size>=MAX_SCORING_SCENES){
+   const first=debtScoreCache.keys().next().value;
+   if(first!==undefined)debtScoreCache.delete(first);
+  }
+  scores=new Map();
+  debtScoreCache.set(signature,scores);
+ }else{
+  debtScoreCache.delete(signature);
+  debtScoreCache.set(signature,scores);
+ }
+ const key=JSON.stringify(command);
+ const cached=scores.get(key);
+ if(cached!==undefined)return cached;
  const orbit=orbitOf(layout,command.subgroup,command.orbitId);
  if(!orbit)throw Error("Missing organic subgroup orbit");
- return baseline+kaleidoGuideDebtDelta(layout,previewVisible(layout,command),
-  orbit.cells.map(c=>c.key));
+ const value=baseline+kaleidoGuideDebtDelta(layout,
+  previewVisible(layout,command),orbit.cells.map(c=>c.key));
+ scores.set(key,value);
+ return value;
 }
 function isGuidedVisual(
  layout:KaleidoLayout,command:VisualCommand,strictContext=false,
@@ -274,11 +297,26 @@ function isGuidedVisual(
   after<=KALEIDO_ORGANIC_COHERENCE_BUDGET+COHERENCE_EPS&&
   after-baseline<=KALEIDO_ORGANIC_MAX_DEBT_STEP+COHERENCE_EPS;
 }
+// Cache the admissible commands as well as their already-measured scores.
+const guidedCandidateCache=new Map<string,VisualCommand[]>();
+const MAX_CACHED_SCENES=32;
 function guidedVisualCommands(layout:KaleidoLayout,strictContext=false){
+ const key=kaleidoStateSignature(layout)+"|"+(strictContext?"guide":"organic");
+ const cached=guidedCandidateCache.get(key);
+ if(cached){
+  guidedCandidateCache.delete(key);guidedCandidateCache.set(key,cached);
+  return cached;
+ }
  const options=visualCommands(layout);
  const baseline=kaleidoGuideCoherence(layout).debt;
- return options.filter(c=>isGuidedVisual(
+ const allowed=options.filter(c=>isGuidedVisual(
   layout,c,strictContext,baseline));
+ if(guidedCandidateCache.size>=MAX_CACHED_SCENES){
+  const first=guidedCandidateCache.keys().next().value;
+  if(first!==undefined)guidedCandidateCache.delete(first);
+ }
+ guidedCandidateCache.set(key,allowed);
+ return allowed;
 }
 function choose(
  layout:KaleidoLayout,options:KaleidoOrganicCommand[],salt:string,
