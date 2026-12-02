@@ -10,7 +10,9 @@ permissions:
   id-token: write
 concurrency:
   group: mindeleev-pages
-  cancel-in-progress: false
+  # The latest experimental revision must supersede an obsolete long test
+  # or deployment, otherwise a stale GitHub Pages build may remain online.
+  cancel-in-progress: true
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
