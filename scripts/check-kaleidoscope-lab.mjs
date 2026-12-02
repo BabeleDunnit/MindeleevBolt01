@@ -240,7 +240,7 @@ try{
   const back=atomic.kaleidoAtomicCandidates(after).find(reverse=>
    reverse.kind===cmd.kind&&reverse.delta===-cmd.delta&&
    (cmd.kind==="palette"?
-    reverse.axis===cmd.axis&&
+    reverse.axis===cmd.axis&&reverse.number===cmd.number&&
     reverse.row===cmd.row+(cmd.axis==="source"?cmd.delta:0)&&
     reverse.col===cmd.col+(cmd.axis==="destination"?cmd.delta:0):
     reverse.number===cmd.number+
@@ -506,6 +506,53 @@ try{
   t.number===differentNumber&&
   t.paletteRow===sameColor.paletteRow&&t.paletteCol===sameColor.paletteCol),
   "A local palette mutation cannot spill over to differently numbered tiles");
+ // Strict atomic regression: shared colors alone NEVER make differently
+ // numbered Polytrons one color-edit equivalence class.
+ const strictPalette=atomic.kaleidoAtomicCandidates(crafted).find(c=>
+  c.kind==="palette"&&c.number===sameColor.number&&
+  c.row===sameColor.paletteRow&&c.col===sameColor.paletteCol);
+ assert(strictPalette,"A palette class must include the Polytronic number");
+ const strictEdited=atomic.applyKaleidoAtomicMutation(
+  crafted,strictPalette);
+ verifyAtomic(crafted,strictEdited);
+ const changedStrict=strictEdited.layout.tiles.filter(t=>{
+  const before=crafted.tiles.find(old=>old.key===t.key);
+  return t.paletteRow!==before.paletteRow||t.paletteCol!==before.paletteCol;
+ });
+ const expectedClass=crafted.tiles.filter(t=>
+  t.number===strictPalette.number&&
+  t.paletteRow===strictPalette.row&&t.paletteCol===strictPalette.col);
+ assert.equal(changedStrict.length,expectedClass.length);
+ assert(changedStrict.every(t=>t.number===sameColor.number));
+ assert(strictEdited.layout.tiles.filter(t=>groupB.has(t.key)).every(t=>
+  t.number===differentNumber&&
+  t.paletteRow===sameColor.paletteRow&&t.paletteCol===sameColor.paletteCol),
+  "Strict atomic palette edit must not recolor a different Polytron number");
+ assert(strictEdited.mutation.detail.includes("#"+sameColor.number),
+  "The edit ledger must identify the Polytronic-number class");
+ // The former behavior, changing ALL tiles with a matching palette
+ // regardless of Polytronic number, is specifically NOT a single edit.
+ const mixedRow=sameColor.paletteRow+
+  (strictPalette.axis==="source"?strictPalette.delta:0);
+ const mixedCol=sameColor.paletteCol+
+  (strictPalette.axis==="destination"?strictPalette.delta:0);
+ const mergedPalette=k.kaleidoRebuildLayout({
+  ...crafted.params,generation:crafted.params.generation+1
+ },crafted.tiles.map(t=>
+  t.paletteRow===sameColor.paletteRow&&
+  t.paletteCol===sameColor.paletteCol?
+   {...t,paletteRow:mixedRow,paletteCol:mixedCol}:t
+ ),{edges:crafted.edges,visualFamily:crafted.visualFamily});
+ assert.equal(atomic.describeKaleidoAtomicDifference(
+  crafted,mergedPalette),null,
+  "One Evolve cannot change the palettes of two different Polytronic numbers");
+ assert.equal(atomic.kaleidoAtomicEditDistance(
+  crafted,mergedPalette),null);
+ // Reject legacy commands omitting the number: no ambiguous global palette
+ // operations should survive through a direct command invocation.
+ assert.throws(()=>atomic.applyKaleidoAtomicMutation(
+  crafted,(({number,...legacy})=>legacy)(strictPalette)
+ ),/unavailable/);
  // Stress invariants: separate rigorous algebra still works (verified
  // above); organic sequences remain deterministic and never lose tiles or
  // graph references, regardless of grammar, guide, radius or seed.
