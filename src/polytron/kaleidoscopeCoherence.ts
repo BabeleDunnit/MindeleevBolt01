@@ -73,6 +73,36 @@ function cachedGuideOrbits(
  orbitsByGuide.set(key,orbits);
  return orbits;
 }
+/**
+ * Exact change of normalized guide debt for a local subgroup mutation.
+ * All other guide orbits are untouched, so it is wasteful to re-score them.
+ * (The same orbitDebt() and normalizing weights are used by the full score.)
+ */
+export function kaleidoGuideDebtDelta(
+ before:Pick<KaleidoLayout,"cells"|"tiles"|"params">,
+ after:Pick<KaleidoLayout,"cells"|"tiles"|"params">,
+ changedKeys:readonly string[],
+ guide:KaleidoSymmetry=before.params.symmetry
+):number{
+ const touched=new Set(changedKeys);
+ if(!touched.size)return 0;
+ const oldByKey=new Map(before.tiles.map(t=>[t.key,t]));
+ const newByKey=new Map(after.tiles.map(t=>[t.key,t]));
+ let difference=0,available=0;
+ for(const orbit of cachedGuideOrbits(before,guide)){
+  if(orbit.ring===0)continue;
+  const scale=1+.35*orbit.ring/before.params.radius;
+  available+=orbit.cells.length*scale;
+  if(!orbit.cells.some(c=>touched.has(c.key)))continue;
+  const oldMembers=orbit.cells.map(c=>oldByKey.get(c.key)).filter(
+   (t):t is KaleidoTile=>!!t);
+  const newMembers=orbit.cells.map(c=>newByKey.get(c.key)).filter(
+   (t):t is KaleidoTile=>!!t);
+  difference+=scale*(orbitDebt(newMembers,orbit.cells.length)-
+   orbitDebt(oldMembers,orbit.cells.length));
+ }
+ return available?difference/available:0;
+}
 export function kaleidoGuideCoherence(
  layout:Pick<KaleidoLayout,"cells"|"tiles"|"params">,
  guide:KaleidoSymmetry=layout.params.symmetry
