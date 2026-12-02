@@ -562,6 +562,30 @@ try{
  assert(strictEdited.mutation.detail.includes("#"+sameColor.number)&&
   strictEdited.mutation.label.includes("#"+sameColor.number),
   "The edit title and ledger must identify the affected Polytronic number");
+ // End-to-end user-facing Evolve regression: even when two numbers
+ // share a palette, a whole random incremental Evolve (including macro
+ // context + visual operations) must never recolor both number classes.
+ let paletteEvolveEvents=0;
+ for(let generation=0;generation<80;generation++){
+  const before={...crafted,params:{...crafted.params,generation}};
+  const result=atomic.evolveKaleidoscopeAtomically(before);
+  verifyAtomic(before,result);
+  const oldByKey=new Map(before.tiles.map(t=>[t.key,t]));
+  const recoloredNumbers=new Set(result.layout.tiles.filter(t=>{
+   const old=oldByKey.get(t.key);
+   return old&&(old.paletteRow!==t.paletteRow||
+    old.paletteCol!==t.paletteCol);
+  }).map(t=>oldByKey.get(t.key).number));
+  if(recoloredNumbers.size){
+   paletteEvolveEvents++;
+   assert.equal(recoloredNumbers.size,1,
+    "One incremental Evolve cannot change palette on two Polytronic numbers");
+   assert(result.mutation.kind==="palette"||
+    result.mutation.visualKind==="palette");
+  }
+ }
+ assert(paletteEvolveEvents>=1,
+  "Stress samples must actually exercise an incremental palette mutation");
  // A palette destination already occupied by a DIFFERENT number is
  // legal: the inverse remains unambiguous in the (number, palette) graph.
  const anotherNumberOnDestination=k.kaleidoRebuildLayout(
