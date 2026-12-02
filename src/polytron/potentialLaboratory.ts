@@ -202,8 +202,11 @@ function localMatch(p:PotentialPawn|undefined,ideal:PotentialPawn){
  const geometry=sameVisualGeometry(p.number,ideal.number)?1:
   .55*group+.45*period;
  const initialColor=colorAffinity("source",p.paletteRow,ideal.paletteRow);
- const colors=polytronChromaticaColorCount(ideal.number)??2;
- const finalColor=colors<=1?1:
+ const idealColors=polytronChromaticaColorCount(ideal.number)??2;
+ const actualColors=polytronChromaticaColorCount(p.number)??2;
+ // A monochrome Polytron never displays its final endpoint. Its score
+ // cannot change when the user edits a colour the geometry does not use.
+ const finalColor=idealColors<=1?1:actualColors<=1?.35:
   colorAffinity("destination",p.paletteCol,ideal.paletteCol);
  const palette=.6*initialColor+.4*finalColor;
  return .12+.25*group+.21*period+.18*palette+.24*geometry;
