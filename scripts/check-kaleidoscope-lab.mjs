@@ -973,7 +973,7 @@ try{
   ui.includes("Coerenza con la simmetria guida")&&
   ui.includes("kaleidoGuideCoherence(layout)")&&
   /^export const KALEIDOSCOPE_LAB_BUILD_VERSION=[1-9]\d*;$/m.test(ui)&&
-  (ui.match(/className="kaleido-tab-version"/g)||[]).length===4&&
+  (ui.match(/className="kaleido-tab-version"/g)||[]).length===5&&
   css.includes(".kaleido-mode-switch .kaleido-tab-version")&&
   ui.includes('visualFamily==="metatron"')&&
   resonanceUi.includes("const recipeKey=String(layout.params.seed)")&&
