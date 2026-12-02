@@ -115,6 +115,22 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### Versione visibile delle schede e mutazioni Chromatica percepibili — 2 dicembre 2026
+
+**Richiesta dell'autore:** mostrare un numero di build in **tutti e quattro** i pulsanti del laboratorio («Generatore artistico», «Resonance Playground», «Esplora e confronta», «Archivio voti») per riconoscere vecchie versioni servite dal browser o da una cache. Implementato **v001** come versione iniziale condivisa, costante `KALEIDOSCOPE_LAB_BUILD_VERSION` in `src/experiments/KaleidoscopeLab.tsx`. **Regola operativa vincolante per le prossime revisioni:** incrementare di **uno** questa costante a ogni revisione pubblicata del laboratorio, anche se riguarda un solo componente. Il `v1` già presente in «Archivio voti» indica *lo schema dei dati*, NON la build. La versione visualizzata resta quella caricata nel browser finché non viene ricaricata la pagina.
+
+**Glitch Chromatica risolto a livello di candidatura:** quando un Polytrone ha **una sola classe di facce / un solo colore effettivo**, la gradazione Chromatica usa unicamente il colore **iniziale** (campione `t=0`). Cambiare soltanto il colore **finale** della palette non è un'operazione percettibile e quindi **non deve essere proposta come evoluzione atomica**. Non eliminare il cambio del colore iniziale: quello rimane percepibile. Per i Polytroni con almeno due classi di facce, entrambi gli assi della palette restano consentiti.
+
+**Implementazione sul ramo** [`experiment/kaleidoscope-radius`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius):
+
+- `src/polytron/polytronChromaticaUsage.ts`: conta le classi di facce usando **lo stesso** `generatePoly` + `polyFaceClasses` della Tavola Periodica; memoizzazione per numero polytronico. In caso di classificazione non disponibile il cambio finale non viene selezionato come visibile.
+- `src/polytron/kaleidoscopeMutations.ts`: filtra i comandi `palette` con `axis:"destination"` per i Polytroni monocromatici e ne rifiuta la classificazione come distanza atomica visibile; include il caso di mutazioni di contesto accorpate.
+- `src/polytron/kaleidoscopeOrganic.ts`: esclude il cambio finale invisibile anche dalle orbite di mutazione dei sottogruppi.
+- `src/experiments/KaleidoscopeLab.tsx` e CSS: versione **v001** visibile accanto al nome di ciascuna delle quattro schede; non alterare versione dei dati archiviati.
+- `scripts/check-kaleidoscope-lab.mjs`: regressioni per **#2** (cubo, una classe di facce) e **#12** (ambo del cubo, due classi), rifiuto del cambio finale invisibile nel motore rigoroso, nel verificatore di atomicità e nella modalità organica; ammissione del cambio iniziale e della destinazione per forme policromatiche; presenza dei quattro indicatori di build.
+
+**Verifica al momento della registrazione:** commit e test salvati sul ramo; l'esito CI e il deploy su GitHub Pages devono ancora essere confermati prima di dichiarare la nuova versione disponibile. **Non cambiare** le regole del Resonance Playground o le energie: entrambi consumano il motore atomico senza ulteriori variazioni.
+
 ### Classe atomica di palette: numero polytronico + colore — 2 dicembre 2026
 
 **Regola confermata dopo playtest:** avere la stessa palette **non** basta a rendere atomico un cambiamento cromatico simultaneo. Tutti i tile coinvolti dalla stessa mutazione atomica di palette devono condividere **sia il numero polytronico sia la coppia di palette iniziale/finale**. Una palette identica su Polytroni con numeri diversi rappresenta **classi di mutazione distinte**. Le mutazioni locali di sottogruppo in modalità organica devono rispettare lo stesso requisito.
