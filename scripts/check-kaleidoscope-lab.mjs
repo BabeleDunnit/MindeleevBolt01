@@ -506,6 +506,37 @@ try{
   t.number===differentNumber&&
   t.paletteRow===sameColor.paletteRow&&t.paletteCol===sameColor.paletteCol),
   "A local palette mutation cannot spill over to differently numbered tiles");
+ // Organic mode must reject a larger palette edit if its candidate
+ // subgroup contains different Polytronic numbers, even with one palette.
+ const splitC3=k.kaleidoOrbits(crafted.cells,"C3").filter(o=>
+  o.cells.every(c=>groupA.has(c.key)));
+ assert.equal(splitC3.length,2);
+ const splitNumbers=new Set(splitC3[0].cells.map(c=>c.key));
+ const mixedOrganic=k.kaleidoRebuildLayout(
+  crafted.params,crafted.tiles.map(t=>groupA.has(t.key)&&
+   !splitNumbers.has(t.key)?{
+    ...t,number:sameColor.number+5,paletteRow:sameColor.paletteRow,
+    paletteCol:sameColor.paletteCol}:t),{
+   edges:crafted.edges,visualFamily:crafted.visualFamily,
+   allowPartialOrbits:true
+  });
+ const organicOptions=organic.kaleidoOrganicCandidates(mixedOrganic);
+ assert(!organicOptions.some(c=>c.kind==="palette"&&
+  c.subgroup==="C6"&&c.orbitId===inhabited[0].id),
+  "A C6 group of mixed-number tiles cannot change palette atomically");
+ const partialPalette=organicOptions.find(c=>c.kind==="palette"&&
+  c.subgroup==="C3"&&c.orbitId===splitC3[0].id);
+ assert(partialPalette,
+  "The homogeneous C3 subgroup should remain independently mutable");
+ const localOnly=organic.applyKaleidoOrganicMutation(
+  mixedOrganic,partialPalette);
+ assert.equal(localOnly.mutation.affectedTiles,3);
+ assert(localOnly.layout.tiles.filter(t=>groupA.has(t.key)&&
+  !splitNumbers.has(t.key)).every(t=>
+  t.number===sameColor.number+5&&
+  t.paletteRow===sameColor.paletteRow&&
+  t.paletteCol===sameColor.paletteCol),
+  "Organic palette edit cannot propagate across Polytronic numbers");
  // Strict atomic regression: shared colors alone NEVER make differently
  // numbered Polytrons one color-edit equivalence class.
  const strictPalette=atomic.kaleidoAtomicCandidates(crafted).find(c=>
