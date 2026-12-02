@@ -286,22 +286,34 @@ function choose(
 ){
  if(!options.length)throw Error("No organic visible edit available");
  const baseline=kaleidoGuideCoherence(layout).debt;
- const admissible=options.filter(c=>!("subgroup" in c)||
-  isGuidedVisual(layout,c,strictContext,baseline));
- if(!admissible.length)throw Error("No symmetry-coherent visual edit available");
- // Favor 2/3-cell subgroups without forbidding large symmetric events.
+ const scored=options.map(command=>({
+  command,after:"subgroup" in command?
+   debtAfter(layout,command,baseline):baseline
+ }));
+ const coherent=scored.filter(({after})=>after<=baseline+COHERENCE_EPS||
+  (!strictContext&&after<=KALEIDO_ORGANIC_COHERENCE_BUDGET+COHERENCE_EPS&&
+   after-baseline<=KALEIDO_ORGANIC_MAX_DEBT_STEP+COHERENCE_EPS));
+ if(!coherent.length)throw Error("No symmetry-coherent visual edit available");
+ const best=Math.min(...coherent.map(x=>x.after));
+ // A guide change with a possible REPAIR should pick a repairing action,
+ // rather than a neutral C2 edit just because small groups are weighted high.
+ // The same preference encourages recovery when the art is over budget.
+ const mustRepair=(strictContext||
+  baseline>KALEIDO_ORGANIC_COHERENCE_BUDGET)&&best<baseline-.0001;
+ const selected=mustRepair?
+  coherent.filter(x=>x.after<=Math.min(baseline-.0001,best+.012)):
+  coherent;
+ const byCommand=new Map(selected.map(x=>[JSON.stringify(x.command),x.after]));
  const weight=(c:KaleidoOrganicCommand)=>{
-  const s="subgroup" in c?c.subgroup:layout.params.symmetry;
-  const groupWeight=s==="C2"||s==="C3"?5:1;
+  const subgroup="subgroup" in c?c.subgroup:layout.params.symmetry;
+  const groupWeight=subgroup==="C2"||subgroup==="C3"?5:1;
   const kindWeight=c.kind==="orbit"?5:
    c.kind==="palette"?4:3;
-  // Repairs are preferred, but small organic deviations still occur.
-  const after="subgroup" in c?debtAfter(layout,c,baseline):baseline;
-  const delta=after-baseline;
+  const delta=(byCommand.get(JSON.stringify(c))??baseline)-baseline;
   const preference=delta<-.001?2:delta>.001?1/(1+18*delta):1;
   return Math.max(1,Math.round(groupWeight*kindWeight*preference*10));
  };
- const sorted=[...admissible].sort((a,b)=>
+ const sorted=selected.map(x=>x.command).sort((a,b)=>
   JSON.stringify(a).localeCompare(JSON.stringify(b)));
  let roll=hashWord(salt)%sorted.reduce((n,c)=>n+weight(c),0);
  for(const command of sorted){
