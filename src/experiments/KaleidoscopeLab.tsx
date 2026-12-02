@@ -37,7 +37,7 @@ const SYMMETRY_LABELS:Record<KaleidoSymmetry,string>={
  * same build number so stale browser sessions are immediately recognizable.
  * This is independent of the Review archive DATA schema version.
  */
-export const KALEIDOSCOPE_LAB_BUILD_VERSION=1;
+export const KALEIDOSCOPE_LAB_BUILD_VERSION=2;
 const BASE=import.meta.env.BASE_URL;
 const DEFAULT_PARAMS:KaleidoParams={
  radius:2,family:"metatron",symmetry:"D6",seed:137,generation:0
