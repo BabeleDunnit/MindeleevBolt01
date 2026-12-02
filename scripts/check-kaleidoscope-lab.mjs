@@ -537,6 +537,35 @@ try{
   t.paletteRow===sameColor.paletteRow&&
   t.paletteCol===sameColor.paletteCol),
   "Organic palette edit cannot propagate across Polytronic numbers");
+ // Exact reported scenario: six #2 and six #18 tiles all have palette
+ // (10,10). One source +1 MUST recolor just the six #2 tiles.
+ const exactPaletteReport=k.kaleidoRebuildLayout(
+  guide.params,guide.tiles.filter(t=>
+   groupA.has(t.key)||groupB.has(t.key)).map(t=>({
+    ...t,number:groupA.has(t.key)?2:18,paletteRow:10,paletteCol:10
+   })));
+ assert.equal(exactPaletteReport.tiles.length,12);
+ const reportedCommand=atomic.kaleidoAtomicCandidates(
+  exactPaletteReport).find(c=>c.kind==="palette"&&c.number===2&&
+  c.row===10&&c.col===10&&c.axis==="source"&&c.delta===1);
+ assert(reportedCommand);
+ const reportedResult=atomic.applyKaleidoAtomicMutation(
+  exactPaletteReport,reportedCommand);
+ verifyAtomic(exactPaletteReport,reportedResult);
+ assert.equal(reportedResult.mutation.affectedTiles,6);
+ assert(reportedResult.layout.tiles.filter(t=>t.number===2).every(t=>
+  t.paletteRow===11&&t.paletteCol===10));
+ assert(reportedResult.layout.tiles.filter(t=>t.number===18).every(t=>
+  t.paletteRow===10&&t.paletteCol===10),
+  "Six #18 tiles sharing palette (10,10) must NEVER change with six #2 tiles");
+ assert(reportedResult.mutation.label.includes("#2")&&
+  reportedResult.mutation.detail.includes("#2"));
+ const oldBug=k.kaleidoRebuildLayout({
+  ...exactPaletteReport.params,generation:1
+ },exactPaletteReport.tiles.map(t=>({...t,paletteRow:11})));
+ assert.equal(atomic.describeKaleidoAtomicDifference(
+  exactPaletteReport,oldBug),null,
+  "Recoloring both #2 and #18 together is NOT an atomic palette edit");
  // Strict atomic regression: shared colors alone NEVER make differently
  // numbered Polytrons one color-edit equivalence class.
  const strictPalette=atomic.kaleidoAtomicCandidates(crafted).find(c=>
