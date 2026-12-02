@@ -18,6 +18,7 @@ import {
 import {rcRing} from "@/polytron/rc01Board";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
+import {polytronDestinationPaletteVisible} from "@/polytron/polytronChromaticaUsage";
 
 export const KALEIDO_ATOMIC_KINDS=[
  "palette","period","group","orbit","radius","symmetry","grammar"
@@ -131,6 +132,10 @@ function availablePaletteCommands(layout:KaleidoLayout):
  const result:KaleidoAtomicCommand[]=[];
  for(const color of colors.values())for(const axis of
   ["source","destination"] as const)for(const delta of [-1,1] as const){
+  // The actual Chromatica renderer uses the first endpoint for every
+  // face of one-colour Polytrons. Destination edits would be invisible.
+  if(axis==="destination"&&!polytronDestinationPaletteVisible(color.number))
+   continue;
   const row=color.row+(axis==="source"?delta:0);
   const col=color.col+(axis==="destination"?delta:0);
   if(row<0||row>=12||col<0||col>=12||
@@ -484,6 +489,9 @@ export function describeKaleidoAtomicDifference(
   if(edited.some(t=>t.number!==byAfter.get(t.key)!.number))return null;
   const deltaRow=target.paletteRow-first.paletteRow;
   const deltaCol=target.paletteCol-first.paletteCol;
+  // Do not call an endpoint-only metadata change a visible atomic edit.
+  if(deltaCol!==0&&!polytronDestinationPaletteVisible(first.number))
+   return null;
   if((Math.abs(deltaRow)===1&&deltaCol===0)||
    (Math.abs(deltaCol)===1&&deltaRow===0)){
    const sameClass=before.tiles.filter(t=>
