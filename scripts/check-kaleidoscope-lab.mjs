@@ -508,6 +508,87 @@ try{
   packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
  });
  const organic=await import(pathToFileURL(organicFile).href);
+ // Quantitative coherence, not just the coarse C1/C2/C3/C6 label:
+ // a partial guide orbit has finite debt, completing it repairs the debt.
+ const coherenceFile=join(root,"kaleidoscope-coherence.mjs");
+ await build({
+  entryPoints:["src/polytron/kaleidoscopeCoherence.ts"],
+  outfile:coherenceFile,bundle:true,format:"esm",platform:"node",
+  packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
+ });
+ const coherence=await import(pathToFileURL(coherenceFile).href);
+ assert.equal(coherence.kaleidoGuideCoherence(initial).percent,100);
+ const monoTiles=[...asOneColor.tiles];
+ assert(coherence.kaleidoSameVisualTile(monoTiles[0],{
+  ...monoTiles[0],paletteCol:9}),
+  "One-colour faces ignore the unused Chromatica destination");
+ assert(coherence.kaleidoSameVisualTile({...monoTiles[0],number:12},
+  {...monoTiles[0],number:13}),
+  "#12 and #13 share visible geometry (Earlier equivalents)");
+ const guidePoints=k.kaleidoPoints(3);
+ const fullOrbits=k.kaleidoOrbits(guidePoints,"C6")
+  .filter(o=>o.ring>0);
+ const halves=k.kaleidoOrbits(guidePoints,"C3")
+  .filter(o=>o.ring>0);
+ const partialTiles=fullOrbits.slice(0,4).flatMap(full=>{
+  const half=halves.find(o=>o.cells.every(p=>
+   full.cells.some(c=>c.key===p.key)));
+  assert(half);
+  return half.cells.map(c=>({
+   ...c,orbit:"test:C3",number:2,dna:"C",
+   paletteRow:4,paletteCol:4,angle:0,mirrored:false
+  }));
+ });
+ const partialC6=k.kaleidoRebuildLayout({
+  radius:3,family:"metatron",symmetry:"C6",seed:137,generation:0
+ },partialTiles,{allowPartialOrbits:true});
+ const partialC3=k.kaleidoRebuildLayout({
+  ...partialC6.params,symmetry:"C3"
+ },partialTiles,{allowPartialOrbits:true});
+ const highDebt=coherence.kaleidoGuideCoherence(partialC6);
+ assert(highDebt.debt>organic.KALEIDO_ORGANIC_COHERENCE_BUDGET);
+ assert(highDebt.percent<100);
+ const target=fullOrbits.find(full=>full.cells.every(p=>
+  !partialTiles.some(t=>t.key===p.key)));
+ assert(target);
+ const isolatedC2=k.kaleidoOrbits(guidePoints,"C2").find(o=>
+  o.ring===target.ring&&o.cells.every(p=>
+   target.cells.some(c=>c.key===p.key)));
+ assert(isolatedC2);
+ const isolatedCommand={kind:"orbit",action:"add",subgroup:"C2",
+  orbitId:isolatedC2.id};
+ assert(!organic.kaleidoOrganicCandidates(partialC6).some(c=>
+  JSON.stringify(c)===JSON.stringify(isolatedCommand)),
+  "A lone new C2 in a heavily asymmetric C6 must be rejected");
+ assert.throws(()=>organic.applyKaleidoOrganicMutation(
+  partialC6,isolatedCommand),/unavailable/);
+ const targetGuideChange=organic.kaleidoOrganicCandidates(partialC3)
+  .find(c=>c.kind==="symmetry"&&c.to==="C6");
+ assert(targetGuideChange,
+  "Changing C3 guide to C6 must still be possible through a coherent edit");
+ const nextGuide=organic.applyKaleidoOrganicMutation(
+  partialC3,targetGuideChange);
+ const newDebt=coherence.kaleidoGuideCoherence(nextGuide.layout,"C6");
+ assert(newDebt.debt<=highDebt.debt+1e-9,
+  "C3->C6 macro-step must not worsen debt under the new C6 guide");
+ assert(nextGuide.mutation.detail.includes("coerenza guida"));
+ // Organic mode still ALLOWS partial two- or three-tile motifs when
+ // the global aesthetic budget can accommodate them.
+ const sparse=k.kaleidoRebuildLayout({
+  ...partialC6.params
+ },fullOrbits[0].cells.map(c=>({
+  ...c,orbit:"test:C6",number:2,dna:"C",paletteRow:4,paletteCol:4,
+  angle:0,mirrored:false
+ })),{allowPartialOrbits:true});
+ const permittedC2=organic.kaleidoOrganicCandidates(sparse).find(c=>
+  c.kind==="orbit"&&c.action==="add"&&c.subgroup==="C2");
+ assert(permittedC2,
+  "The organic regime must still allow small C2 births with a low debt");
+ const organicC2=organic.applyKaleidoOrganicMutation(sparse,permittedC2);
+ assert(organicC2.layout.tiles.length===sparse.tiles.length+2);
+ assert(coherence.kaleidoGuideCoherence(organicC2.layout).debt>0,
+  "A small asymmetry is allowed rather than enforcing strict C6");
+
  // Organic candidate selection obeys the SAME Periodic Table colour
  // count and refuses an explicitly requested invisible subgroup change.
  const organicMono=organic.kaleidoOrganicCandidates(asOneColor);
@@ -880,6 +961,8 @@ try{
   ui.includes("lastAtomicMutation={scene.history[scene.history.length-1]??null}")&&
   ui.includes("mutationHistory={scene.history}")&&
   ui.includes('data-kaleido-palette-rule="number-palette-v2"')&&
+  ui.includes("Coerenza con la simmetria guida")&&
+  ui.includes("kaleidoGuideCoherence(layout)")&&
   /^export const KALEIDOSCOPE_LAB_BUILD_VERSION=[1-9]\d*;$/m.test(ui)&&
   (ui.match(/className="kaleido-tab-version"/g)||[]).length===4&&
   css.includes(".kaleido-mode-switch .kaleido-tab-version")&&
