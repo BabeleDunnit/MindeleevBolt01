@@ -20,6 +20,7 @@ import {
  evolveKaleidoscopeOrganically,kaleidoEffectiveSymmetry,kaleidoLocalSubgroups,
  type KaleidoSymmetryDiscipline
 } from "@/polytron/kaleidoscopeOrganic";
+import {kaleidoGuideCoherence} from "@/polytron/kaleidoscopeCoherence";
 import "./KaleidoscopeLab.css";
 
 const FAMILY_LABELS:Record<KaleidoFamily,{name:string;summary:string}>={
@@ -37,7 +38,7 @@ const SYMMETRY_LABELS:Record<KaleidoSymmetry,string>={
  * same build number so stale browser sessions are immediately recognizable.
  * This is independent of the Review archive DATA schema version.
  */
-export const KALEIDOSCOPE_LAB_BUILD_VERSION=3;
+export const KALEIDOSCOPE_LAB_BUILD_VERSION=4;
 const BASE=import.meta.env.BASE_URL;
 const DEFAULT_PARAMS:KaleidoParams={
  radius:2,family:"metatron",symmetry:"D6",seed:137,generation:0
@@ -104,6 +105,7 @@ export default function KaleidoscopeLab(){
  const setActiveScene=organicGenerator?setOrganicScene:setScene;
  const {layout,origin,history,undo}=activeScene;
  const effectiveSymmetry=kaleidoEffectiveSymmetry(layout);
+ const guideCoherence=useMemo(()=>kaleidoGuideCoherence(layout),[layout]);
  const [selectedKey,setSelectedKey]=useState<string|null>(null);
  const [showNetwork,setShowNetwork]=useState(true);
  const {radius,family,symmetry,seed,generation}=layout.params;
@@ -466,6 +468,7 @@ export default function KaleidoscopeLab(){
      <h2>Descrizione della configurazione</h2>
      <div><span>Simmetria guida</span><strong>{symmetry}</strong></div>
      <div><span>Simmetria effettiva</span><strong>{effectiveSymmetry}</strong></div>
+     <div><span>Coerenza con la simmetria guida</span><strong>{guideCoherence.percent}%</strong></div>
      <div><span>Sottogruppi di mutazione</span><strong>{organicGenerator&&evolutionMode==="atomic"?
       kaleidoLocalSubgroups(symmetry).join(" · "):symmetry}</strong></div>
      <div><span>Orbite della simmetria guida</span><strong>{layout.symmetryOrbits}</strong></div>
