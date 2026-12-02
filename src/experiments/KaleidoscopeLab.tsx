@@ -32,6 +32,12 @@ const SYMMETRY_LABELS:Record<KaleidoSymmetry,string>={
  D6:"D6 · rotazioni + specchi",C6:"C6 · sei bracci",
  C3:"C3 · tre bracci",C2:"C2 · due bracci"
 };
+/** Monotone lab build revision. Increment by 1 for EVERY future code revision
+ * published to the Kaleidoscope experiment. All mode buttons display the
+ * same build number so stale browser sessions are immediately recognizable.
+ * This is independent of the Review archive DATA schema version.
+ */
+export const KALEIDOSCOPE_LAB_BUILD_VERSION=1;
 const BASE=import.meta.env.BASE_URL;
 const DEFAULT_PARAMS:KaleidoParams={
  radius:2,family:"metatron",symmetry:"D6",seed:137,generation:0
@@ -215,17 +221,18 @@ export default function KaleidoscopeLab(){
   <div className="kaleido-mode-switch">
    <button className={mode==="generator"?"active":""}
     aria-pressed={mode==="generator"} onClick={()=>setMode("generator")}>
-    Generatore artistico</button>
+    Generatore artistico <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
    <button className={mode==="resonance"?"active":""}
     aria-pressed={mode==="resonance"} onClick={()=>setMode("resonance")}>
-    Resonance Playground</button>
+    Resonance Playground <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
    <button className={mode==="explorer"?"active":""}
     aria-pressed={mode==="explorer"} onClick={()=>setMode("explorer")}>
-    Esplora e confronta</button>
+    Esplora e confronta <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
    <button className={mode==="review"?"active":""}
     aria-pressed={mode==="review"} onClick={()=>setMode("review")}>
-    Archivio voti v1</button>
-   <small>Generatore e Playground intatti · nuova esplorazione · vecchi voti conservati</small>
+    Archivio voti v1 <small className="kaleido-tab-version">v{String(KALEIDOSCOPE_LAB_BUILD_VERSION).padStart(3,"0")}</small></button>
+   <small>Versione build comune alle quattro schede; incrementata a ogni revisione.
+    Il v1 dell’Archivio indica invece il formato dei dati salvati.</small>
   </div>
   <div style={{display:mode==="generator"?"block":"none"}}>
   <div className="kaleido-layout">
