@@ -528,10 +528,10 @@ try{
  const guidePoints=k.kaleidoPoints(3);
  const fullOrbits=k.kaleidoOrbits(guidePoints,"C6")
   .filter(o=>o.ring>0);
- const halves=k.kaleidoOrbits(guidePoints,"C3")
+ const guideHalves=k.kaleidoOrbits(guidePoints,"C3")
   .filter(o=>o.ring>0);
  const partialTiles=fullOrbits.slice(0,4).flatMap(full=>{
-  const half=halves.find(o=>o.cells.every(p=>
+  const half=guideHalves.find(o=>o.cells.every(p=>
    full.cells.some(c=>c.key===p.key)));
   assert(half);
   return half.cells.map(c=>({
