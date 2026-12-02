@@ -33,7 +33,11 @@ export function kaleidoSameVisualTile(a:KaleidoTile,b:KaleidoTile):boolean{
   return false;
  const aColors=polytronChromaticaColorCount(a.number);
  const bColors=polytronChromaticaColorCount(b.number);
- if(aColors===null||bColors===null||aColors!==bColors)return false;
+ // When a very complex geometry cannot be classified, two tiles of the
+ // SAME number with equal endpoints are still visibly identical.
+ if(aColors===null||bColors===null)return a.number===b.number&&
+  a.paletteCol===b.paletteCol;
+ if(aColors!==bColors)return false;
  if(aColors>1&&GREEK_DESTINATIONS[a.paletteCol]?.hex!==
   GREEK_DESTINATIONS[b.paletteCol]?.hex)return false;
  return a.number===b.number||
