@@ -559,8 +559,9 @@ try{
   t.number===differentNumber&&
   t.paletteRow===sameColor.paletteRow&&t.paletteCol===sameColor.paletteCol),
   "Strict atomic palette edit must not recolor a different Polytron number");
- assert(strictEdited.mutation.detail.includes("#"+sameColor.number),
-  "The edit ledger must identify the Polytronic-number class");
+ assert(strictEdited.mutation.detail.includes("#"+sameColor.number)&&
+  strictEdited.mutation.label.includes("#"+sameColor.number),
+  "The edit title and ledger must identify the affected Polytronic number");
  // A palette destination already occupied by a DIFFERENT number is
  // legal: the inverse remains unambiguous in the (number, palette) graph.
  const anotherNumberOnDestination=k.kaleidoRebuildLayout(
@@ -674,8 +675,9 @@ try{
   css.includes(".kaleido-stage-actions")&&
   css.includes(".kaleido-undo")&&
   ui.includes("evolutionMode={evolutionMode}")&&
-  ui.includes("lastAtomicMutation={lastMutation}")&&
-  ui.includes("mutationHistory={history}")&&
+  ui.includes("lastAtomicMutation={scene.history[scene.history.length-1]??null}")&&
+  ui.includes("mutationHistory={scene.history}")&&
+  ui.includes('data-kaleido-palette-rule="number-palette-v2"')&&
   ui.includes('visualFamily==="metatron"')&&
   resonanceUi.includes("const recipeKey=String(layout.params.seed)")&&
   resonanceUi.includes("onEvolve(pawns.map(p=>p.key))")&&
