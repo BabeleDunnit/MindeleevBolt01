@@ -267,7 +267,7 @@ export function applyKaleidoAtomicMutation(
     return {...t,paletteRow:nextRow,paletteCol:nextCol};
    });
    label="Palette "+(command.axis==="source"?"iniziale":"finale")+
-    " "+(command.delta>0?"+1":"−1");
+    " "+(command.delta>0?"+1":"−1")+" · #"+command.number;
    detail="#"+command.number+" · ("+command.row+","+command.col+") → ("+
     nextRow+","+nextCol+") · "+affectedTiles+
     " tile con lo stesso numero polytronico e la stessa palette";
