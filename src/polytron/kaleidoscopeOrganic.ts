@@ -19,6 +19,7 @@ import {rcRing} from "@/polytron/rc01Board";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 import {polytronDestinationPaletteVisible} from "@/polytron/polytronChromaticaUsage";
+import {polytronNumberChangeVisible} from "@/polytron/polytronGeometricVisibility";
 
 export type KaleidoSymmetryDiscipline="strict"|"organic";
 /** Actual global symmetry may be a proper dihedral subgroup, even
@@ -127,10 +128,12 @@ function visualCommands(layout:KaleidoLayout):KaleidoOrganicCommand[]{
     }
    for(const delta of [-1,1] as const){
     const number=tile.number+5*delta;
-    if(number>=1&&number<=500)
+    if(number>=1&&number<=500&&
+     polytronNumberChangeVisible(tile.number,number))
      result.push({kind:"period",delta,subgroup,orbitId:orbit.id});
     const group=groupOf(tile.number);
-    if(group+delta>=1&&group+delta<=5)
+    if(group+delta>=1&&group+delta<=5&&
+     polytronNumberChangeVisible(tile.number,tile.number+delta))
      result.push({kind:"group",delta,subgroup,orbitId:orbit.id});
    }
   }
