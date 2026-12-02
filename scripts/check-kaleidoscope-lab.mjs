@@ -588,6 +588,15 @@ try{
  assert(organicC2.layout.tiles.length===sparse.tiles.length+2);
  assert(coherence.kaleidoGuideCoherence(organicC2.layout).debt>0,
   "A small asymmetry is allowed rather than enforcing strict C6");
+ const touchedOrbit=k.kaleidoOrbits(sparse.cells,permittedC2.subgroup)
+  .find(o=>o.id===permittedC2.orbitId);
+ assert(touchedOrbit);
+ const fullDifference=coherence.kaleidoGuideCoherence(organicC2.layout).debt-
+  coherence.kaleidoGuideCoherence(sparse).debt;
+ const localDifference=coherence.kaleidoGuideDebtDelta(
+  sparse,organicC2.layout,touchedOrbit.cells.map(c=>c.key));
+ assert(Math.abs(fullDifference-localDifference)<1e-10,
+  "Fast local guide-debt delta must equal the exact full visual audit");
 
  // Organic candidate selection obeys the SAME Periodic Table colour
  // count and refuses an explicitly requested invisible subgroup change.
