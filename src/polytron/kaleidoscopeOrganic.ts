@@ -18,6 +18,7 @@ import {
 import {rcRing} from "@/polytron/rc01Board";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
+import {polytronDestinationPaletteVisible} from "@/polytron/polytronChromaticaUsage";
 
 export type KaleidoSymmetryDiscipline="strict"|"organic";
 /** Actual global symmetry may be a proper dihedral subgroup, even
@@ -117,6 +118,9 @@ function visualCommands(layout:KaleidoLayout):KaleidoOrganicCommand[]{
    const tile=current[0];
    for(const axis of ["source","destination"] as const)
     for(const delta of [-1,1] as const){
+     // With one face colour, Chromatica never samples the final endpoint.
+     if(axis==="destination"&&!polytronDestinationPaletteVisible(tile.number))
+      continue;
      const n=(axis==="source"?tile.paletteRow:tile.paletteCol)+delta;
      if(n>=0&&n<12)
       result.push({kind:"palette",axis,delta,subgroup,orbitId:orbit.id});
