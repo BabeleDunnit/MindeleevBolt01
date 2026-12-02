@@ -569,8 +569,8 @@ try{
  const nextGuide=organic.applyKaleidoOrganicMutation(
   partialC3,targetGuideChange);
  const newDebt=coherence.kaleidoGuideCoherence(nextGuide.layout,"C6");
- assert(newDebt.debt<=highDebt.debt+1e-9,
-  "C3->C6 macro-step must not worsen debt under the new C6 guide");
+ assert(newDebt.debt<highDebt.debt-1e-4,
+  "C3->C6 must actively repair guide coherence when completing an available C3 motif");
  assert(nextGuide.mutation.detail.includes("coerenza guida"));
  // Organic mode still ALLOWS partial two- or three-tile motifs when
  // the global aesthetic budget can accommodate them.
