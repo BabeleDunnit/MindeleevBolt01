@@ -98,6 +98,14 @@ try{
  const cheaper=ideal.slice(0,2).map(x=>({...x,number:3}));
  assert(p.scorePotentialResponse(request,cheaper).total<
   p.scorePotentialResponse(request,harmony).total);
+ // The unused destination channel of a ONE-colour response must not
+ // affect a potential score, even opposite a multi-colour ideal.
+ const oneIdeal={...request,ideal:[{...ideal[0],number:12}],
+  idealEnergy:p.potentialCommittedEnergy([{...ideal[0],number:12}])};
+ const monochrome={...ideal[0],number:2,paletteCol:0};
+ assert.equal(p.scorePotentialResponse(oneIdeal,[monochrome]).total,
+  p.scorePotentialResponse(oneIdeal,[{...monochrome,paletteCol:11}]).total,
+  "An invisible destination colour cannot change a mono Polytron score");
  assert.throws(()=>p.scorePotentialResponse(request,[ideal[0],ideal[0]]),
   /Invalid potential response/);
  // UI and route: virtual Dance, manual edits, budget gate, no treasury debits.
