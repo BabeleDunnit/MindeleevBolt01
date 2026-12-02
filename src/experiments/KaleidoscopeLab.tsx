@@ -371,6 +371,10 @@ export default function KaleidoscopeLab(){
       <option value="atomic">Incrementale · una mutazione</option>
       <option value="artistic">Artistica originale · più cambiamenti</option>
      </select>
+     {evolutionMode==="atomic"&&<small data-kaleido-palette-rule="number-palette-v2">
+      Palette atomica: una sola classe di tile con lo stesso numero polytronico
+      e la stessa palette iniziale. Il colore da solo non basta.
+     </small>}
      {evolutionMode==="atomic"&&<>
       <div className="kaleido-atomic-last">
        {lastMutation?<>
