@@ -421,7 +421,9 @@ try{
  assert.equal(firstC3.layout.tiles.length,emptyParent.tiles.length+3);
  assert(!organic.kaleidoRespectsSymmetry(firstC3.layout,"C6"),
   "A genuine C3-only birth MUST break global C6; do not mislabel it");
- assert.equal(organic.kaleidoEffectiveSymmetry(firstC3.layout),"C3");
+ assert(["C3","D3"].includes(
+  organic.kaleidoEffectiveSymmetry(firstC3.layout)),
+  "A threefold motif may also retain a mirror, but not C6");
  const secondC3=organic.applyKaleidoOrganicMutation(firstC3.layout,{
   kind:"orbit",action:"add",subgroup:"C3",orbitId:thirds[1].id
  });
@@ -441,6 +443,23 @@ try{
  assert.equal(pair.layout.tiles.length,emptyParent.tiles.length+2);
  assert(organic.kaleidoRespectsSymmetry(pair.layout,"C2"));
  assert(!organic.kaleidoRespectsSymmetry(pair.layout,"C6"));
+ // Effective symmetry is a property of the artwork, not just the
+ // selected guide. Test a reflection-only pattern (D1) explicitly.
+ const mirrorCells=k.kaleidoPoints(2);
+ const mirrorA=mirrorCells.find(c=>c.q===2&&c.r===-1);
+ const mirrorB=mirrorCells.find(c=>c.q===1&&c.r===1);
+ assert(mirrorA&&mirrorB);
+ const mirrorTemplate=guide.tiles[0];
+ const mirrorLayout=k.kaleidoRebuildLayout({
+  radius:2,family:"metatron",symmetry:"C6",seed:137,generation:0
+ },[mirrorA,mirrorB].map(c=>({...c,orbit:"mirror-test",
+  number:mirrorTemplate.number,dna:mirrorTemplate.dna,
+  paletteRow:mirrorTemplate.paletteRow,
+  paletteCol:mirrorTemplate.paletteCol,angle:0,mirrored:false})),{
+   allowPartialOrbits:true
+  });
+ assert.equal(organic.kaleidoEffectiveSymmetry(mirrorLayout),"D1",
+  "A mirror-symmetric two-tile motif is not necessarily C2 or C3");
  // Local palette edits affect a motif, not every tile of that color (and
  // never rely on the tiles sharing a Polytronic number globally).
  const localColor=organic.kaleidoOrganicCandidates(guide).find(c=>
