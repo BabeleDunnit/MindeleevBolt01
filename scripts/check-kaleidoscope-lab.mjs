@@ -290,6 +290,59 @@ try{
  verifyAtomic(asTwoColors,atomic.applyKaleidoAtomicMutation(
   asTwoColors,visibleDestination));
 
+ // Earlier equivalents from the Periodic Table: aC (#12) and aO
+ // (#13) are two Conway recipes for the SAME cuboctahedron. Likewise T
+ // (#1) and dT (#6) are geometrically identical across adjacent periods.
+ const equivalenceFile=join(root,"geometric-visibility.mjs");
+ await build({
+  entryPoints:["src/polytron/polytronGeometricVisibility.ts"],
+  outfile:equivalenceFile,bundle:true,format:"esm",platform:"node",
+  packages:"external",tsconfig:"tsconfig.app.json",logLevel:"warning"
+ });
+ const geometric=await import(pathToFileURL(equivalenceFile).href);
+ assert.equal(geometric.polytronGeometricallyEquivalent(12,13),true);
+ assert.equal(geometric.polytronGeometricallyEquivalent(13,12),true);
+ assert.equal(geometric.polytronGeometricallyEquivalent(1,6),true);
+ assert.equal(geometric.polytronGeometricallyEquivalent(6,1),true);
+ assert.equal(geometric.polytronGeometricallyEquivalent(1,2),false);
+ assert.equal(geometric.polytronNumberChangeVisible(12,13),false);
+ assert.equal(geometric.polytronNumberChangeVisible(13,12),false);
+ assert.equal(geometric.polytronNumberChangeVisible(1,6),false);
+ assert.equal(geometric.polytronNumberChangeVisible(1,2),true);
+ const allNumbers=(number)=>k.kaleidoRebuildLayout(
+  initial.params,initial.tiles.map(t=>({...t,number})),{
+   edges:initial.edges,visualFamily:initial.visualFamily
+  });
+ for(const [number,delta] of [[12,1],[13,-1]]){
+  const before=allNumbers(number),to=number+delta;
+  assert(!atomic.kaleidoAtomicCandidates(before).some(c=>
+   c.kind==="group"&&c.number===number&&c.delta===delta),
+   "A group evolution #"+number+" -> #"+to+
+   " must not be proposed for earlier-equivalent geometry");
+  assert.throws(()=>atomic.applyKaleidoAtomicMutation(before,{
+   kind:"group",number,delta
+  }),/unavailable/);
+  const illegal=k.kaleidoRebuildLayout({...before.params,generation:1},
+   before.tiles.map(t=>({...t,number:to})),{
+    edges:before.edges,visualFamily:before.visualFamily
+   });
+  assert.equal(atomic.describeKaleidoAtomicDifference(before,illegal),null,
+   "A number-only change to identical geometry must not be a visible edit");
+  assert.equal(atomic.kaleidoAtomicEditDistance(before,illegal),null);
+ }
+ for(const [number,delta] of [[1,1],[6,-1]]){
+  const before=allNumbers(number);
+  assert(!atomic.kaleidoAtomicCandidates(before).some(c=>
+   c.kind==="period"&&c.number===number&&c.delta===delta),
+   "An earlier-equivalent period edit must also be invisible");
+ }
+ const different=allNumbers(12);
+ const visibleGroup=atomic.kaleidoAtomicCandidates(different).find(c=>
+  c.kind==="group"&&c.number===12&&c.delta===-1);
+ assert(visibleGroup,"#12 -> #11 must still be a legal visible group edit");
+ verifyAtomic(different,atomic.applyKaleidoAtomicMutation(
+  different,visibleGroup));
+
  // Reversibility: no merging of palette/number classes is permitted.
  for(const cmd of commands.filter(c=>
   c.kind==="palette"||c.kind==="group"||c.kind==="period")){
@@ -475,6 +528,24 @@ try{
   orbitId:k.kaleidoOrbits(asOneColor.cells,"C2").find(o=>o.ring>0&&
    o.cells.every(c=>asOneColor.tiles.some(t=>t.key===c.key))).id
  }),/unavailable/);
+
+ // An organic local subgroup has the same obligation: no mutating an
+ // equivalent number even if only two or three cells would be affected.
+ for(const [number,delta] of [[12,1],[13,-1]]){
+  const before=allNumbers(number);
+  const commands=organic.kaleidoOrganicCandidates(before);
+  assert(!commands.some(c=>c.kind==="group"&&c.delta===delta),
+   "Organic Evolve cannot expose the invisible #12/#13 equivalence");
+  const orbit=k.kaleidoOrbits(before.cells,"C2").find(o=>o.ring>0&&
+   o.cells.every(c=>before.tiles.some(t=>t.key===c.key)));
+  assert(orbit);
+  assert.throws(()=>organic.applyKaleidoOrganicMutation(before,{
+   kind:"group",delta,subgroup:"C2",orbitId:orbit.id
+  }),/unavailable/);
+ }
+ assert(organic.kaleidoOrganicCandidates(allNumbers(12)).some(c=>
+  c.kind==="group"&&c.delta===-1),
+  "A genuine visible organic group change must remain available");
 
  assert.deepEqual(organic.kaleidoLocalSubgroups("C6"),["C2","C3","C6"]);
  assert.deepEqual(organic.kaleidoLocalSubgroups("D6"),["C2","C3","C6","D6"]);
