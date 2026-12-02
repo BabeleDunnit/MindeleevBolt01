@@ -7,7 +7,7 @@
  */
 import {
  KALEIDOSCOPE_FAMILIES,KALEIDOSCOPE_MAX_RADIUS,
- kaleidoOrbits,kaleidoRebuildLayout,
+ kaleidoOrbits,kaleidoRebuildLayout,kaleidoTransform,
  type KaleidoFamily,type KaleidoLayout,type KaleidoOrbit,
  type KaleidoSymmetry,type KaleidoTile
 } from "@/polytron/kaleidoscopeGenerator";
@@ -20,7 +20,9 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 
 export type KaleidoSymmetryDiscipline="strict"|"organic";
-export type KaleidoEffectiveSymmetry=KaleidoSymmetry|"C1";
+/** Actual global symmetry may be a proper dihedral subgroup, even
+ * though only D6/C6/C3/C2 are selectable as generative guides. */
+export type KaleidoEffectiveSymmetry=KaleidoSymmetry|"D3"|"D2"|"D1"|"C1";
 type OrganicVisualKind="orbit"|"palette"|"period"|"group";
 export type KaleidoOrganicCommand=
  | {kind:"orbit";action:"add"|"remove";subgroup:KaleidoSymmetry;orbitId:string}
@@ -56,12 +58,33 @@ export function kaleidoRespectsSymmetry(
     t!.paletteCol===first.paletteCol);
   });
 }
+/** Detect a mirror axis independently of cyclic rotational symmetry.
+ * A rotation of the base reflection enumerates all six possible axes. */
+function hasGlobalMirror(layout:KaleidoLayout){
+ const byKey=new Map(layout.tiles.map(tile=>[tile.key,tile]));
+ return [0,1,2,3,4,5].some(rotation=>
+  layout.tiles.every(tile=>{
+   const point=kaleidoTransform(tile,rotation,true);
+   const other=byKey.get(point.q+","+point.r);
+   return other&&other.number===tile.number&&
+    other.paletteRow===tile.paletteRow&&
+    other.paletteCol===tile.paletteCol;
+  }));
+}
 export function kaleidoEffectiveSymmetry(
  layout:KaleidoLayout
 ):KaleidoEffectiveSymmetry{
- for(const sym of ["D6","C6","C3","C2"] as const)
-  if(kaleidoRespectsSymmetry(layout,sym))return sym;
- return "C1";
+ // A strict D6 requirement checks both reflections and rotations.
+ if(kaleidoRespectsSymmetry(layout,"D6"))return "D6";
+ if(kaleidoRespectsSymmetry(layout,"C6"))return "C6";
+ const hasC3=kaleidoRespectsSymmetry(layout,"C3");
+ const hasC2=kaleidoRespectsSymmetry(layout,"C2");
+ const mirror=hasGlobalMirror(layout);
+ if(hasC3&&mirror)return "D3";
+ if(hasC2&&mirror)return "D2";
+ if(hasC3)return "C3";
+ if(hasC2)return "C2";
+ return mirror?"D1":"C1";
 }
 const hashWord=(input:string)=>{
  let h=2166136261;
