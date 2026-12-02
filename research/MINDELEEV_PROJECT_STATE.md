@@ -115,6 +115,20 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### Transizioni di gruppo/periodo senza cambiamento geometrico — 2 dicembre 2026
+
+**Feedback e decisione dell'autore:** una trasformazione del numero polytronico per aumento/diminuzione di gruppo (o periodo) **non** è un Evolve atomico *visibile* se la manifestazione risultante ha ConwayDNA diverso ma **geometria equivalente**, come indicato dagli **«Earlier equivalents»** nella Tavola Periodica. Esempio: **#12 (aC) ↔ #13 (aO)** produce la stessa geometria; anche **#1 (T) ↔ #6 (dT)** sono equivalenti fra periodi. Escludere entrambe le direzioni, preservando i normali cambi di gruppo/periodo quando modificano la geometria.
+
+**Implementazione** nel ramo [`experiment/kaleidoscope-radius`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius):
+
+- `src/polytron/polytronGeometricVisibility.ts`: confronta due numeri usando **le medesime funzioni** del catalogo periodico `geometryFingerprint`, `plausibleSameGeometry`, `fullGeometrySignature` e `sameFullGeometry` in `geometryEquivalence.ts`; non deduce equivalenza dai soli numeri, dai colori o dal ConwayDNA. Cache limitate di impronte, firme e risultati per evitare ricostruzioni ripetute della geometria durante Evolve. Con geometrie troppo complesse o non verificabili, il cambiamento non viene assunto visibile.
+- `src/polytron/kaleidoscopeMutations.ts`: candidati di gruppo **e** periodo filtrati per reale differenza geometrica; `describeKaleidoAtomicDifference` non accetta un cambio identitario verso un equivalente come una distanza atomica visibile. Questo vincolo vale per il generatore rigoroso e le operazioni composite utilizzate dal Playground.
+- `src/polytron/kaleidoscopeOrganic.ts`: lo stesso filtro agisce su tutti i sottogruppi locali.
+- `scripts/check-kaleidoscope-lab.mjs`: regressioni per #12↔#13, #1↔#6, controllo del rilevamento di equivalenza in entrambe le direzioni, rifiuto delle mutazioni esplicite impossibili, e permanenza di una transizione geometrica distinta (#12→#11).
+- `src/experiments/KaleidoscopeLab.tsx`: versione di build comune ai quattro pulsanti incrementata a **v003**.
+
+**Stato:** test e modifiche salvati nel ramo sperimentale; verificare esplicitamente CI e deploy GitHub Pages prima di dichiarare v003 pubblicata. Non mutare la contabilità energetica, RC01 o il punteggio di risonanza.
+
 ### Versione visibile delle schede e mutazioni Chromatica percepibili — 2 dicembre 2026
 
 **Richiesta dell'autore:** mostrare un numero di build in **tutti e quattro** i pulsanti del laboratorio («Generatore artistico», «Resonance Playground», «Esplora e confronta», «Archivio voti») per riconoscere vecchie versioni servite dal browser o da una cache. Implementato **v001** come versione iniziale condivisa, costante `KALEIDOSCOPE_LAB_BUILD_VERSION` in `src/experiments/KaleidoscopeLab.tsx`. **Regola operativa vincolante per le prossime revisioni:** incrementare di **uno** questa costante a ogni revisione pubblicata del laboratorio, anche se riguarda un solo componente. Il `v1` già presente in «Archivio voti» indica *lo schema dei dati*, NON la build. La versione visualizzata resta quella caricata nel browser finché non viene ricaricata la pagina.
