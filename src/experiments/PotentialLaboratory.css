@@ -1,0 +1,101 @@
+.potential-lab{max-width:1540px;margin:0 auto 34px;color:#e8f4f4;font-size:13px}
+.potential-lab *{box-sizing:border-box}
+.potential-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:16px}
+.potential-intro h2{font-size:clamp(24px,3vw,34px);margin:0 0 8px;letter-spacing:-.03em}
+.potential-intro p{max-width:830px;color:#b2cad1;line-height:1.55;margin:5px 0}
+.potential-intro .potential-eyebrow{font-size:10px;font-weight:800;letter-spacing:.13em;color:#93dcc7}
+.potential-version{color:#c3dfbc;background:#193847;border:1px solid #476777;border-radius:8px;padding:8px 12px;flex-shrink:0}
+.potential-settings{display:flex;align-items:end;gap:11px;flex-wrap:wrap;background:#112c3b;border:1px solid #345866;border-radius:13px;padding:13px;margin:0 0 14px}
+.potential-lab label{display:grid;gap:6px;color:#a6c4ce;font-size:12px}
+.potential-settings label{min-width:145px;flex:1}
+.potential-lab button,.potential-lab select{font:inherit}
+.potential-lab button{cursor:pointer}
+.potential-lab button:disabled{opacity:.36;cursor:not-allowed}
+.potential-lab select{border:1px solid #4e7984;background:#153b48;color:#e7f2ef;padding:9px 10px;border-radius:8px;max-width:100%}
+.potential-lab input[type="range"]{accent-color:#7ed9ad;width:100%;margin:7px 0}
+.potential-settings>button,.potential-main-actions button,.potential-operations button,.potential-restore{background:#1b4856;border:1px solid #57909c;border-radius:9px;color:#e7f6f1;padding:10px 12px}
+.potential-settings>button{margin-top:5px}
+.potential-grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(250px,.8fr);align-items:start;gap:15px}
+.potential-main,.potential-inspector{min-width:0}
+.potential-two-boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.potential-board-card{min-width:0;border:1px solid #315762;border-radius:14px;overflow:hidden;background:#102e3a}
+.potential-board-head{padding:10px 13px;background:#1a3e4b;display:flex;flex-direction:column;gap:4px}
+.potential-board-head strong{font-size:13px;color:#f2deb0}
+.potential-board-head small{color:#9fc6c9;font-size:11px}
+.potential-board-card>p{margin:0;padding:12px;color:#b0c9cd;font-size:11px;line-height:1.5;min-height:54px}
+.potential-board{width:100%;aspect-ratio:1;position:relative;background:radial-gradient(circle,#28505c,#0d1d2b 75%);isolation:isolate}
+.potential-board svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.potential-poly-layer,.potential-click-layer{position:absolute;inset:0;pointer-events:none}
+.potential-poly-layer{z-index:2}
+.potential-click-layer{z-index:80}
+.potential-polytron{position:absolute;transform:translate(-50%,-50%);pointer-events:none;
+ animation:potential-arrival .48s cubic-bezier(.15,.83,.3,1.04) both}
+@keyframes potential-arrival{
+ from{opacity:0;transform:translate(-50%,-62%) scale(.12)}
+ to{opacity:1;transform:translate(-50%,-50%) scale(1)}
+}
+.potential-hit{position:absolute;transform:translate(-50%,-50%);
+ pointer-events:auto;background:transparent;border:1px solid transparent;
+ border-radius:38%;padding:0}
+.potential-hit:hover,.potential-hit:focus-visible{background:#fff1b815;outline:2px solid #f0d7a0}
+.potential-hit.selected{border:2px solid #efdaa0;background:#ffe5a40b}
+.potential-economy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:8px;margin:14px 0 8px}
+.potential-economy>div{border:1px solid #365965;background:#123341;
+ border-radius:9px;padding:10px;display:grid;gap:6px}
+.potential-economy small{font-size:11px;color:#9ebdca}
+.potential-economy strong{font-size:21px;color:#e7efdc;font-variant-numeric:tabular-nums}
+.potential-economy strong.potential-danger{color:#f6aaa0}
+.potential-economy strong.potential-safe{color:#a1e4bf}
+.potential-budget-track{height:11px;overflow:hidden;border-radius:9px;background:#682f33;border:1px solid #956167}
+.potential-budget-track>span{display:block;height:100%;background:#71c5a6;transition:width .25s ease}
+.potential-budget-control{margin:13px 0;display:grid;gap:5px}
+.potential-budget-control label{display:block}
+.potential-budget-control strong{color:#f1ddba}
+.potential-scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.potential-scores>div{display:grid;gap:5px;background:#112c3a;
+ border:1px solid #315763;border-radius:9px;padding:10px}
+.potential-scores span{font-size:11px;color:#b2c5ca}
+.potential-scores strong{font-size:19px;color:#c7e9d8;font-variant-numeric:tabular-nums}
+.potential-main-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.potential-main-actions .potential-present{background:#387d67;border-color:#85ceb1;color:#f2fff8;font-weight:800}
+.potential-message{color:#e8d5ad;background:#1b343e;border-left:3px solid #c9a76b;
+ padding:12px;border-radius:7px;font-size:12px;line-height:1.5}
+.potential-inspector{background:#122f3d;border:1px solid #416574;padding:17px;border-radius:14px;position:sticky;top:15px}
+.potential-inspector h3{margin:0 0 12px;color:#f4dfb2;font-size:15px}
+.potential-inspector>p{color:#adc9d0}
+.potential-cell-stats{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px;
+ border-top:1px solid #395e6c;padding:12px 0}
+.potential-cell-stats>span{color:#a7c7cb}
+.potential-cell-stats>b{color:#e8f1e5;text-align:right}
+.potential-ideal{display:grid;gap:7px;border:1px solid #997a47;background:#3d392b;
+ padding:13px;border-radius:11px}
+.potential-ideal small{color:#e9cca0}
+.potential-ideal strong{color:#fff1c6;font-size:30px}
+.potential-ideal span{color:#d8d0b9}
+.potential-ideal b{color:#ffe7a2}
+.potential-operations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.potential-operations button{display:grid;gap:3px;justify-content:center;text-align:center;padding:11px 6px}
+.potential-operations button small{color:#a8cbd0;font-size:10px}
+.potential-operations label{grid-column:span 2}
+.potential-restore{width:100%;margin-top:10px;text-align:center}
+.potential-explanation{border-top:1px solid #416574;margin-top:19px;padding-top:17px}
+.potential-explanation p{font-size:12px;color:#abc8cd;line-height:1.6}
+@media(max-width:1150px){
+ .potential-grid{grid-template-columns:minmax(0,1fr)}
+ .potential-inspector{position:static}
+}
+@media(max-width:730px){
+ .potential-intro{display:block}
+ .potential-version{display:inline-block;margin:7px 0}
+ .potential-economy,.potential-scores{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:510px){
+ .potential-two-boards{grid-template-columns:minmax(0,1fr)}
+ .potential-settings label{min-width:calc(50% - 10px)}
+ .potential-settings>button{width:100%}
+ .potential-main-actions button{flex:1 1 100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .potential-polytron{animation:none}
+}
