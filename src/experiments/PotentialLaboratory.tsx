@@ -154,8 +154,9 @@ export default function PotentialLaboratory(){
  const linkedKeys=selectedGroup.map(p=>p.key);
  const linkedEnergy=potentialCommittedEnergy(linked);
  const actions=potentialDecisionCounts(source,pawns);
- const validMoveTargets=moveMode&&selectedKey&&linked.length?
+ const availableMoveTargets=selectedKey&&linked.length?
   potentialEntangledMoveTargets(source,pawns,selectedKey):[];
+ const validMoveTargets=moveMode?availableMoveTargets:[];
  const restorePlan=useMemo(()=>{
   if(!selectedKey||!request.ideal.some(p=>p.key===selectedKey))return null;
   try{return potentialEntangledAction(source,pawns,selectedKey,
@@ -360,11 +361,16 @@ export default function PotentialLaboratory(){
       {presented?"Configurazione presentata":"Conferma il compromesso"}
      </button>
     </div>
-    <p className="potential-message" role="status">{phase==="dance"?
-     "La soluzione ideale è una proiezione, non una spesa energetica.":
-     excess?"Non puoi manifestare questa composizione: libera ancora "+
-      excess+" E riducendo periodo, gruppo o occupazione.":
-     message||"La composizione rientra nel budget; puoi ancora migliorarla."}</p>
+    <p className="potential-message" role="status">
+     {phase==="dance"?
+      "La soluzione ideale è una proiezione, non una spesa energetica.":
+      <>
+       {excess>0&&<strong>Deficit: {excess} E. </strong>}
+       {message||(excess>0?
+        "Riduci il periodo, il gruppo o l’occupazione di intere orbite.":
+        "La composizione rientra nel budget; puoi ancora migliorarla.")}
+      </>}
+    </p>
    </div>
    <aside className="potential-inspector">
     <h3>Spettroscopio della cella</h3>
@@ -392,7 +398,8 @@ export default function PotentialLaboratory(){
       <span>Gruppo {groupOf(wanted.number)} · periodo {periodOf(wanted.number)}</span>
       <span>{LATIN_SOURCES[wanted.paletteRow].name} →
        {GREEK_DESTINATIONS[wanted.paletteCol].name}</span>
-      <b>{potentialCommittedEnergy([wanted])} E richieste</b>
+      <b>{potentialCommittedEnergy([wanted])} E per Polytrone ·
+       {potentialCommittedEnergy(idealLinked)} E per orbita ideale</b>
      </div>:<p>La quantizzazione prevede una cella vuota.
       Anche eliminare un Polytrone qui può aumentare la risonanza.</p>}
      <div className="potential-cell-stats">
@@ -420,9 +427,10 @@ export default function PotentialLaboratory(){
        applyEntangled({kind:"remove"})}>
        Rimuovi gruppo <small>libera {linkedEnergy} E</small>
       </button>
-      <button disabled={!canEdit||linked.length===0}
+      <button disabled={!canEdit||(!moveMode&&availableMoveTargets.length===0)}
        onClick={()=>setMoveMode(m=>!m)}>
        {moveMode?"Annulla spostamento":"Sposta gruppo simmetrico"}
+       {!moveMode&&<small>{availableMoveTargets.length} destinazioni</small>}
       </button>
       <label>Colore iniziale
        <select disabled={!canEdit} value={selected.paletteRow}
