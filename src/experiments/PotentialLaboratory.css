@@ -50,6 +50,42 @@
 .potential-economy strong{font-size:21px;color:#e7efdc;font-variant-numeric:tabular-nums}
 .potential-economy strong.potential-danger{color:#f6aaa0}
 .potential-economy strong.potential-safe{color:#a1e4bf}
+.potential-entanglement-meter{
+ display:grid;grid-template-columns:1.55fr .75fr .75fr;
+ gap:9px;align-items:stretch;margin:14px 0 12px;
+ border:1px solid #678d8b;border-radius:12px;padding:12px;
+ background:linear-gradient(120deg,#1d3d49,#17343b);
+}
+.potential-entanglement-meter>div{display:grid;align-content:center;gap:4px;
+ border-radius:8px;padding:8px;background:#102e3a9a}
+.potential-entanglement-meter>div:first-child{background:transparent}
+.potential-entanglement-meter>div strong{color:#e8d5a9;font-size:15px}
+.potential-entanglement-meter>div:not(:first-child) strong{font-size:23px}
+.potential-entanglement-meter small,
+.potential-entanglement-meter span{font-size:11px;color:#a8cbd1;line-height:1.5}
+.potential-entanglement-meter>small{grid-column:1 / -1}
+.potential-entangled-selection{
+ margin-bottom:13px;border:1px solid #a68c5d;
+ background:#403b2d;padding:11px;border-radius:10px;
+}
+.potential-entangled-selection>strong{font-size:14px;color:#f8e0a6}
+.potential-entangled-selection p{color:#dfd3b9;font-size:11px;line-height:1.5;margin:6px 0}
+.potential-linked-coordinates{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}
+.potential-linked-coordinates>span{padding:4px 7px;border-radius:6px;
+ color:#f1dcb7;background:#243f42;border:1px solid #73877b;font-size:10px;
+ font-variant-numeric:tabular-nums}
+.potential-linked-coordinates>span.current{
+ color:#302b20;background:#f0d7a1;border-color:#ffe8b5;font-weight:800}
+.potential-hit.entangled{border:2px solid #e0b97280;background:#ebc47c15}
+.potential-hit.potential-target{border:2px dashed #87e9bd;
+ background:#70cda922}
+.potential-hit.potential-target:hover,
+.potential-hit.potential-target:focus-visible{
+ background:#76d3a24b;border-color:#c3ffdc}
+@media(max-width:730px){
+ .potential-entanglement-meter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .potential-entanglement-meter>div:first-child{grid-column:1 / -1}
+}
 .potential-budget-track{height:11px;overflow:hidden;border-radius:9px;background:#682f33;border:1px solid #956167}
 .potential-budget-track>span{display:block;height:100%;background:#71c5a6;transition:width .25s ease}
 .potential-budget-control{margin:13px 0;display:grid;gap:5px}
