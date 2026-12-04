@@ -12,6 +12,10 @@ import {
  calculatePotentialRequest,potentialBudget,potentialCommittedEnergy,
  scorePotentialResponse,type PotentialPawn,type PotentialRequest
 } from "@/polytron/potentialLaboratory";
+import {
+ potentialEntangledAction,potentialEntangledGroup,
+ potentialEntangledMoveTargets,potentialDecisionCounts
+} from "@/polytron/potentialEntanglement";
 import "./PotentialLaboratory.css";
 
 const format=(v:number)=>v.toFixed(1).replace(".",",");
@@ -23,17 +27,20 @@ function point(q:number,r:number,radius:number){
  return {x:x+400,y:y+400,size:unit};
 }
 function LabBoard({
- layout,pawns,request,selectedKey,onSelect,kind
+ layout,pawns,request,selectedKey,onSelect,kind,linkedKeys=[],moveTargets=[]
 }:{
  layout:KaleidoLayout;pawns:readonly PotentialPawn[];
  request:PotentialRequest;selectedKey:string|null;
- onSelect?:(key:string)=>void;kind:"request"|"response"
+ onSelect?:(key:string)=>void;kind:"request"|"response";
+ linkedKeys?:readonly string[];moveTargets?:readonly string[]
 }){
  const radius=layout.params.radius;
  const width=370/(Math.sqrt(3)*radius+1.12)*1.5/8;
  const tileMap=new Map((kind==="request"?layout.tiles:pawns).map(p=>[p.key,p]));
  const fieldByKey=new Map(request.cells.map(c=>[c.key,c]));
  const preview=kind==="response";
+ const linked=new Set(linkedKeys);
+ const possibleMoves=new Set(moveTargets);
  return <div className={"potential-board potential-board-"+kind}>
   <svg viewBox="0 0 800 800" aria-label={preview?
    "Risposta polytronica e campo dei potenziali":
@@ -54,8 +61,10 @@ function LabBoard({
      points={rcPolygon(loc.x,loc.y,loc.size*.97)}
      fill={preview?"#5b9eaa":"#244453"}
      fillOpacity={preview?.08+.3*intensity:has?.22:.07}
-     stroke={selectedKey===cell.key?"#ffe9ac":has?"#8bbaaa":"#40606f"}
-     strokeWidth={selectedKey===cell.key?3.5:1.6}
+     stroke={selectedKey===cell.key?"#ffe9ac":
+      linked.has(cell.key)?"#e1bd7c":possibleMoves.has(cell.key)?"#8de6bd":
+      has?"#8bbaaa":"#40606f"}
+     strokeWidth={selectedKey===cell.key?3.5:linked.has(cell.key)?3:possibleMoves.has(cell.key)?2.7:1.6}
      strokeOpacity={selectedKey===cell.key?1:.75}/>;
    })}
    <circle cx="400" cy="400" r="13"
@@ -88,7 +97,9 @@ function LabBoard({
     const pawn=tileMap.get(cell.key);
     return <button key={cell.key}
      type="button" className={"potential-hit"+
-      (selectedKey===cell.key?" selected":"")}
+      (selectedKey===cell.key?" selected":"")+
+      (linked.has(cell.key)?" entangled":"")+
+      (possibleMoves.has(cell.key)?" potential-target":"")}
      style={{left:loc.x/8+"%",top:loc.y/8+"%",
       width:width+"%",height:width+"%"}}
      onClick={()=>onSelect?.(cell.key)}
@@ -96,7 +107,8 @@ function LabBoard({
       " · ideale "+(target?.occupied?
        "#"+(5*(target.preferredPeriod-1)+target.preferredGroup):"vuota")+
       " · risposta "+(pawn?"#"+pawn.number:"vuota")}
-     aria-label={"Seleziona cella "+cell.key}/>;
+     aria-label={"Seleziona cella "+cell.key+
+      (linked.has(cell.key)?" · gemello entangled":"")}/>;
    })}
   </div>}
  </div>;
@@ -133,6 +145,25 @@ export default function PotentialLaboratory(){
  const wanted=selectedKey?target.get(selectedKey):undefined;
  const field=selectedKey?valueOf(request,selectedKey):undefined;
  const canEdit=phase!=="dance";
+ // A player chooses ONE individual, but the selected guide orbit is
+ // a collective entangled decision, including NUMBER and both palette axes.
+ const linked=selectedKey?potentialEntangledGroup(source,pawns,selectedKey):[];
+ const idealLinked=selectedKey?
+  potentialEntangledGroup(source,request.ideal,selectedKey):[];
+ const selectedGroup=linked.length?linked:idealLinked;
+ const linkedKeys=selectedGroup.map(p=>p.key);
+ const linkedEnergy=potentialCommittedEnergy(linked);
+ const actions=potentialDecisionCounts(source,pawns);
+ const validMoveTargets=moveMode&&selectedKey&&linked.length?
+  potentialEntangledMoveTargets(source,pawns,selectedKey):[];
+ const restorePlan=useMemo(()=>{
+  if(!selectedKey||!request.ideal.some(p=>p.key===selectedKey))return null;
+  try{return potentialEntangledAction(source,pawns,selectedKey,
+   {kind:"restore",ideal:request.ideal});}
+  catch{return null;}
+ },[source,pawns,selectedKey,request]);
+ const affordableRestore=!!restorePlan&&
+  potentialCommittedEnergy(restorePlan.pawns)<=budget;
  // A new artistic request begins with an intangible over-budget projection.
  // No ENERGY is spent and the existing Resonance treasury is not modified.
  useEffect(()=>{
@@ -156,17 +187,30 @@ export default function PotentialLaboratory(){
   setSnapshots(old=>[...old.slice(-29),pawns.map(p=>({...p}))]);
   setPawns(next);setMoveMode(false);setPhase("edit");setMessage(description);
  };
+ const applyEntangled=(operation:Parameters<typeof potentialEntangledAction>[3])=>{
+  if(!selectedKey)return;
+  try{
+   const result=potentialEntangledAction(
+    source,pawns,selectedKey,operation);
+   stage(result.pawns,
+    "Entanglement: "+result.groupSize+" Polytroni collegati · "+
+    (result.freedEnergy>=0?"+":"")+
+    result.freedEnergy+" E liberate (Δ capacità).");
+   if(operation.kind==="move")setSelectedKey(operation.destination);
+  }catch(error){
+   setMessage(error instanceof Error?error.message:String(error));
+  }
+ };
  const modify=(number:number,row:number,col:number)=>{
   if(!selected)return;
-  stage(pawns.map(p=>p.key===selected.key?{
-   ...p,number,paletteRow:row,paletteCol:col
-  }:p), "Hai modificato il Polytrone nella cella "+selected.key+".");
+  if(number!==selected.number)applyEntangled({kind:"number",number});
+  else applyEntangled({kind:"palette",row,col});
  };
  const restore=()=>{
-  if(!selectedKey||!wanted)return;
-  const next=pawns.filter(p=>p.key!==selectedKey).concat({...wanted});
-  if(potentialCommittedEnergy(next)>budget)return;
-  stage(next,"Manifestazione ideale ripristinata entro il budget.");
+  if(!selectedKey||!wanted||!affordableRestore||!restorePlan)return;
+  stage(restorePlan.pawns,
+   "Ripristino entangled: "+restorePlan.destinations.length+
+   " Polytroni ideali ripristinati.");
  };
  const replay=()=>{
   setPawns(request.ideal.map(p=>({...p})));
@@ -174,15 +218,17 @@ export default function PotentialLaboratory(){
   setMessage("");
  };
  const chooseCell=(key:string)=>{
-  if(moveMode&&selected&&key!==selected.key&&!actual.has(key)){
-   stage(pawns.map(p=>p.key===selected.key?{...p,key}:p),
-    "Il Polytrone è stato spostato dalla cella "+selected.key+" a "+key+".");
-   setSelectedKey(key);return;
+  if(moveMode&&selected&&key!==selected.key){
+   if(!validMoveTargets.includes(key)){
+    setMessage("Spostamento vietato: le destinazioni devono formare "+
+     "un’orbita simmetrica libera e non ambigua.");
+    return;
+   }
+   applyEntangled({kind:"move",destination:key});
+   return;
   }
   setSelectedKey(key);setMoveMode(false);
  };
- const affordableRestore=!!wanted&&potentialCommittedEnergy(
-  pawns.filter(p=>p.key!==selectedKey).concat({...wanted}))<=budget;
  const presented=phase==="presented";
  return <section className="potential-lab" aria-label="Potential Laboratory">
   <header className="potential-intro">
@@ -249,7 +295,8 @@ export default function PotentialLaboratory(){
         pawns.length+" Polytroni · "+quality.total+"% risonanza"}</small>
       </div>
       <LabBoard layout={source} pawns={visible} request={request}
-       kind="response" selectedKey={selectedKey} onSelect={chooseCell}/>
+       kind="response" selectedKey={selectedKey} onSelect={chooseCell}
+       linkedKeys={linkedKeys} moveTargets={validMoveTargets}/>
       <p>{phase==="dance"?
        "Proiezione virtuale: i Polytroni raggiungono il posto ideale. Nessuna ENERGY è impegnata.":
        moveMode?"Spostamento: seleziona una cella vuota come destinazione.":
