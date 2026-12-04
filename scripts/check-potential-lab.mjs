@@ -201,6 +201,42 @@ try{
  assert.equal(harmonyDowngrade.freedEnergy,12);
  assert.equal(p.potentialCommittedEnergy(harmonyDowngrade.pawns),30);
 
+ // Tiny exhaustive A/B study. Compare ALL affordable independent
+ // combinations of #18/#8/#3/empty against just four uniform orbital choices.
+ // This measures feasibility and score, not subjective cognitive difficulty.
+ const choices=[0,3,8,18],limit=30;
+ let freeReachable=0,freeBest=-1,freeWinner=[];
+ for(let code=0;code<Math.pow(choices.length,ideal.length);code++){
+  let digits=code;
+  const trial=ideal.flatMap((tile)=>{
+   const n=choices[digits%choices.length];digits=Math.floor(digits/choices.length);
+   return n?[{...tile,number:n}]:[];
+  });
+  if(p.potentialCommittedEnergy(trial)>limit)continue;
+  freeReachable++;
+  const score=p.scorePotentialResponse(request,trial).total;
+  if(score>freeBest){
+   freeBest=score;freeWinner=trial.map(t=>t.number);
+  }
+ }
+ const orbitalOptions=choices.map(number=>
+  number?ideal.map(tile=>({...tile,number})):[]);
+ const orbitalAffordable=orbitalOptions.filter(trial=>
+  p.potentialCommittedEnergy(trial)<=limit);
+ const orbitalBest=Math.max(...orbitalAffordable.map(trial=>
+  p.scorePotentialResponse(request,trial).total));
+ assert(freeReachable>orbitalAffordable.length,
+  "Individual action space must contain more feasible combinations");
+ assert(freeBest>=orbitalBest,
+  "A symmetry-restricted search cannot outperform its unrestricted superset");
+ assert(orbitalAffordable.length>0&&freeBest>0);
+ console.log("Potential entanglement A/B, C6 six #18 and 30 E:",{
+  feasibleIndependent:freeReachable,
+  feasibleOrbital:orbitalAffordable.length,
+  bestIndependentScore:freeBest,bestEntangledScore:orbitalBest,
+  bestIndependentNumbers:freeWinner
+ });
+
  // UI and route: virtual Dance, manual edits, budget gate, no treasury debits.
  const lab=await readFile("src/experiments/PotentialLaboratory.tsx","utf8");
  const main=await readFile("src/experiments/KaleidoscopeLab.tsx","utf8");
