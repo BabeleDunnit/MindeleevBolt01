@@ -16,6 +16,7 @@ try{
  }
  const k=await load("src/polytron/kaleidoscopeGenerator.ts","generator");
  const p=await load("src/polytron/potentialLaboratory.ts","potential");
+ const ent=await load("src/polytron/potentialEntanglement.ts","entanglement");
  assert.equal(p.potentialKernel(0),0);
  assert.equal(p.potentialKernel(1),1);
  assert(p.potentialKernel(2)<0&&p.potentialKernel(3)<0);
@@ -108,6 +109,98 @@ try{
   "An invisible destination colour cannot change a mono Polytron score");
  assert.throws(()=>p.scorePotentialResponse(request,[ideal[0],ideal[0]]),
   /Invalid potential response/);
+ // EXPERIMENT: orbital entanglement replaces independently editable
+ // individuals with whole-symmetry-orbit decisions. Verify ALL operations,
+ // every guide symmetry, energy conservation and target-orbit bijections.
+ for(const sym of k.KALEIDOSCOPE_SYMMETRIES){
+  const scene=k.generateKaleidoscope({
+   radius:3,family:"metatron",symmetry:sym,seed:137,generation:0
+  });
+  const orbits=k.kaleidoOrbits(scene.cells,sym).filter(o=>o.ring>0);
+  const orbit=orbits.find(o=>o.cells.length>=2);
+  assert(orbit);
+  const selection=orbit.cells[0].key;
+  const idealGroup=orbit.cells.map(c=>({
+   key:c.key,number:18,paletteRow:4,paletteCol:4
+  }));
+  assert.equal(ent.potentialEntangledGroup(scene,idealGroup,selection).length,
+   orbit.cells.length);
+  const counts=ent.potentialDecisionCounts(scene,idealGroup);
+  assert.deepEqual(counts,{
+   independent:orbit.cells.length,entangled:1
+  },"An entire orbit must be ONE independent strategic decision");
+  const period=ent.potentialEntangledAction(scene,idealGroup,selection,{
+   kind:"number",number:13
+  });
+  assert.equal(period.groupSize,orbit.cells.length);
+  assert.equal(period.freedEnergy,orbit.cells.length,
+   "A one-period downgrade saves one E for EACH entangled Polytron");
+  assert(period.pawns.every(t=>t.number===13));
+  assert.equal(p.potentialCommittedEnergy(period.pawns),
+   p.potentialCommittedEnergy(idealGroup)-orbit.cells.length);
+  const chromatica=ent.potentialEntangledAction(scene,period.pawns,selection,{
+   kind:"palette",row:6,col:7
+  });
+  assert.equal(chromatica.freedEnergy,0);
+  assert(chromatica.pawns.every(t=>t.paletteRow===6&&t.paletteCol===7));
+  const removed=ent.potentialEntangledAction(scene,idealGroup,selection,{
+   kind:"remove"
+  });
+  assert.equal(removed.pawns.length,0);
+  assert.equal(removed.freedEnergy,orbit.cells.length*7);
+  const restored=ent.potentialEntangledAction(scene,[],selection,{
+   kind:"restore",ideal:idealGroup
+  });
+  assert.deepEqual(restored.pawns,[...idealGroup].sort((a,b)=>
+   a.key.localeCompare(b.key)));
+  assert.equal(restored.freedEnergy,-orbit.cells.length*7);
+  // A deliberately corrupted orbit MUST NOT permit a partial action.
+  const broken=idealGroup.map((t,i)=>i===0?{...t,number:17}:t);
+  assert.equal(ent.potentialEntangledGroup(scene,broken,selection).length,0);
+  assert.throws(()=>ent.potentialEntangledAction(scene,broken,selection,{
+   kind:"remove"
+  }),/Entanglement non valido/);
+  const destinations=ent.potentialEntangledMoveTargets(
+   scene,idealGroup,selection);
+  assert(destinations.length>0,
+   "Every guide should have at least one free, equivariant target orbit");
+  const target=destinations[0];
+  const moved=ent.potentialEntangledAction(scene,idealGroup,selection,{
+   kind:"move",destination:target
+  });
+  assert.equal(moved.groupSize,orbit.cells.length);
+  assert.equal(moved.freedEnergy,0,"Moving NEVER buys/sells Polytrons");
+  assert.equal(moved.pawns.length,idealGroup.length);
+  assert(moved.pawns.some(t=>t.key===target));
+  assert(moved.pawns.every(t=>!idealGroup.some(q=>q.key===t.key)));
+  const targetOrbit=orbits.find(o=>o.cells.some(c=>c.key===target));
+  assert(targetOrbit);
+  assert.deepEqual(new Set(moved.pawns.map(t=>t.key)),
+   new Set(targetOrbit.cells.map(c=>c.key)),
+   "All twins must travel to a complete, symmetry-equivalent destination");
+  const obstructed=idealGroup.concat({
+   key:target,number:2,paletteRow:0,paletteCol:0
+  });
+  assert.throws(()=>ent.potentialEntangledAction(scene,obstructed,
+   selection,{kind:"move",destination:target}),/occupata/);
+  // Inverse movement and edit after the move must preserve entanglement.
+  assert.equal(ent.potentialEntangledGroup(
+   scene,moved.pawns,target).length,orbit.cells.length);
+ }
+ // In a C6 ideal orbit, the former "2 heavy + 4 light" compromise is
+ // no longer a legal edit, even though its total ENERGY matches 6 medium.
+ // This is a genuine feasibility restriction, not a cosmetic effect.
+ assert.equal(ent.potentialEntangledGroup(
+  source,concentration,concentration[0].key).length,0);
+ assert.equal(ent.potentialDecisionCounts(source,harmony).entangled,1);
+ assert.equal(ent.potentialDecisionCounts(source,harmony).independent,6);
+ const harmonyDowngrade=ent.potentialEntangledAction(source,
+  ideal,ideal[0].key,{kind:"number",number:8});
+ assert.deepEqual(harmonyDowngrade.pawns,[...harmony].sort((a,b)=>
+  a.key.localeCompare(b.key)));
+ assert.equal(harmonyDowngrade.freedEnergy,12);
+ assert.equal(p.potentialCommittedEnergy(harmonyDowngrade.pawns),30);
+
  // UI and route: virtual Dance, manual edits, budget gate, no treasury debits.
  const lab=await readFile("src/experiments/PotentialLaboratory.tsx","utf8");
  const main=await readFile("src/experiments/KaleidoscopeLab.tsx","utf8");
@@ -123,14 +216,21 @@ try{
   lab.includes("disabled={!canEdit||excess>0||pawns.length===0}")&&
   lab.includes("scorePotentialResponse(request,pawns)")&&
   lab.includes("− Periodo")&&lab.includes("− Gruppo")&&
-  lab.includes("Rimuovi")&&lab.includes("Sposta in una cella libera")&&
-  lab.includes("Ripristina il Polytrone ideale")&&
+  lab.includes("Rimuovi gruppo")&&lab.includes("Sposta gruppo simmetrico")&&
+  lab.includes("Ripristina l’orbita ideale")&&
+  lab.includes('data-potential-rule="orbital-entanglement-v1"')&&
+  lab.includes("potentialEntangledAction(")&&
+  lab.includes("potentialEntangledMoveTargets(")&&
+  lab.includes("Gruppi di decisione entangled")&&
   lab.includes("data-polytron-viewport")&&
-  css.includes("@media(max-width:510px)"),
+  css.includes("@media(max-width:510px)")&&
+  css.includes(".potential-hit.entangled")&&
+  css.includes(".potential-hit.potential-target"),
   "The laboratory must expose Dance, budgeted edits, honest gating and real Polytron previews");
  console.log("PASS Potential Laboratory:",samples.length,
-  "symmetric deterministic fields, quantized ideal response, "+
-  "conserved ENERGY budget, pair interactions and visible UI.");
+  "symmetric deterministic fields, orbital entanglement on all 4 "+
+  "symmetries, equivariant moves, conserved ENERGY, cooperative "+
+  "compromises and visible A/B decision counts.");
 }finally{
  await rm(root,{recursive:true,force:true});
 }
