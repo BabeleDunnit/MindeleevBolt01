@@ -11,8 +11,7 @@
  * the move is refused rather than silently breaking symmetry.
  */
 import {
- kaleidoOrbits,kaleidoTransform,type KaleidoLayout,type KaleidoOrbit,
- type KaleidoPoint
+ kaleidoOrbits,kaleidoTransform,type KaleidoLayout,type KaleidoOrbit
 } from "@/polytron/kaleidoscopeGenerator";
 import {rcKey} from "@/polytron/rc01Board";
 import {intrinsicEnergy} from "@/polytron/mindeleevLife";
