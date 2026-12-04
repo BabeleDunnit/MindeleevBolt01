@@ -237,7 +237,9 @@ export default function PotentialLaboratory(){
     <h2>Potential Laboratory</h2>
     <p>La richiesta simmetrica genera potenziali su tutte le celle.
      La <b>Ideal Dance</b> mostra la risposta teorica, anche quando supera
-     il budget energetico. Sta a te scegliere quali trasformazioni sacrificare.</p>
+     il budget energetico. <b>Entanglement:</b> ogni modifica, eliminazione
+     o spostamento si propaga automaticamente all’intera orbita di Polytroni
+     identici per numero e palette. Il compromesso è una scelta collettiva.</p>
    </div>
    <div className="potential-version">Esperimento autonomo · ENERGY virtuale</div>
   </header>
@@ -299,7 +301,7 @@ export default function PotentialLaboratory(){
        linkedKeys={linkedKeys} moveTargets={validMoveTargets}/>
       <p>{phase==="dance"?
        "Proiezione virtuale: i Polytroni raggiungono il posto ideale. Nessuna ENERGY è impegnata.":
-       moveMode?"Spostamento: seleziona una cella vuota come destinazione.":
+       moveMode?"Spostamento entangled: seleziona una delle celle verdi. Tutti i gemelli si muovono insieme.":
        "Seleziona una cella per vedere il suo potenziale ideale e modificare la risposta."}</p>
      </article>
     </div>
@@ -322,6 +324,18 @@ export default function PotentialLaboratory(){
       <strong> {percent}% della soluzione ideale</strong></label>
      <input id="potential-budget" type="range" min="45" max="90" step="5"
       value={percent} onChange={e=>setPercent(Number(e.target.value))}/>
+    </div>
+    <div className="potential-entanglement-meter"
+     data-potential-rule="orbital-entanglement-v1">
+     <div><strong>Entanglement orbitale attivo</strong>
+      <span>Ogni scelta agisce sui gemelli dello stesso numero e palette.</span></div>
+     <div><small>Interventi individuali (controllo)</small>
+      <strong>{actions.independent}</strong></div>
+     <div><small>Gruppi di decisione entangled</small>
+      <strong>{actions.entangled}</strong></div>
+     <small>Il vincolo riduce il numero di decisioni indipendenti, ma non
+      dimostra da solo che la strategia sia più difficile. Confronta
+      ENERGY e risonanza dopo ciascun compromesso.</small>
     </div>
     <div className="potential-scores">
      <div><span>Risonanza complessiva</span><strong>{format(quality.total)}%</strong></div>
@@ -355,6 +369,18 @@ export default function PotentialLaboratory(){
    <aside className="potential-inspector">
     <h3>Spettroscopio della cella</h3>
     {selectedKey&&field?<>
+     <div className="potential-entangled-selection">
+      <strong>Entanglement · {selectedGroup.length} Polytroni</strong>
+      <p>La cella selezionata e tutte le sue copie simmetriche,
+       con identico numero e palette, condividono ogni intervento.</p>
+      <div className="potential-linked-coordinates">
+       {linkedKeys.map(key=><span key={key}
+        className={selectedKey===key?"current":""}>{key}</span>)}
+      </div>
+      {selected&&<p>ENERGY impegnata dal gruppo: <b>{linkedEnergy} E</b>.
+       Una riduzione di gruppo o periodo libera
+       <b> {linked.length} E</b> in una sola scelta.</p>}
+     </div>
      <p>Cella <strong>{selectedKey}</strong> · anello {field.ring}</p>
      <div className="potential-cell-stats">
       <span>Potenziale d’occupazione</span><b>{format(field.potential)}</b>
@@ -383,20 +409,20 @@ export default function PotentialLaboratory(){
       <button disabled={!canEdit||periodOf(selected.number)<=1}
        onClick={()=>modify(selected.number-5,
         selected.paletteRow,selected.paletteCol)}>
-       − Periodo <small>(−1 E)</small>
+       − Periodo <small>(libera {linked.length} E)</small>
       </button>
       <button disabled={!canEdit||groupOf(selected.number)<=1}
        onClick={()=>modify(selected.number-1,
         selected.paletteRow,selected.paletteCol)}>
-       − Gruppo <small>(−1 E)</small>
+       − Gruppo <small>(libera {linked.length} E)</small>
       </button>
       <button disabled={!canEdit} onClick={()=>
-       stage(pawns.filter(p=>p.key!==selected.key),
-        "Polytrone rimosso; tutta la sua energia torna disponibile.")}>
-       Rimuovi <small>libera {potentialCommittedEnergy([selected])} E</small>
+       applyEntangled({kind:"remove"})}>
+       Rimuovi gruppo <small>libera {linkedEnergy} E</small>
       </button>
-      <button disabled={!canEdit} onClick={()=>setMoveMode(m=>!m)}>
-       {moveMode?"Annulla spostamento":"Sposta in una cella libera"}
+      <button disabled={!canEdit||linked.length===0}
+       onClick={()=>setMoveMode(m=>!m)}>
+       {moveMode?"Annulla spostamento":"Sposta gruppo simmetrico"}
       </button>
       <label>Colore iniziale
        <select disabled={!canEdit} value={selected.paletteRow}
@@ -422,8 +448,8 @@ export default function PotentialLaboratory(){
        selected?.paletteRow===wanted.paletteRow&&
        selected?.paletteCol===wanted.paletteCol)}
       onClick={restore}>
-      Ripristina il Polytrone ideale
-      {!affordableRestore&&<small> · ENERGY insufficiente</small>}
+      Ripristina l’orbita ideale
+      {!affordableRestore&&<small> · ENERGY insufficiente o orbita occupata</small>}
      </button>}
     </>:<p>Seleziona una cella del Mutatron di risposta.</p>}
     <section className="potential-explanation">
@@ -436,6 +462,10 @@ export default function PotentialLaboratory(){
      <p><b>Compromesso:</b> la risonanza combina corrispondenza locale,
       cooperazione tra coppie e completezza simmetrica. Una riduzione non
       migliora necessariamente il risultato totale.</p>
+     <p><b>Entanglement orbitale:</b> tutte le copie simmetriche di uno
+      stesso Polytrone (numero e palette) cambiano insieme. Uno spostamento
+      è possibile soltanto se esiste un’intera orbita di destinazione
+      compatibile e libera. Le mosse non possono spezzare la simmetria.</p>
      <p>Le ricompense e la progressione della Tavola Periodica non sono
       ancora collegate a questo laboratorio. Nessuna ENERGY reale viene
       accreditata o spesa.</p>
