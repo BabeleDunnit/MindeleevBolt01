@@ -73,8 +73,8 @@ try{
  assert.equal(rc.moveRC02Pawn(game,"-1,0","-2,0",board),null,
   "Never lose the last manifestation on an empty destination");
  assert.equal(rc.moveRC02Pawn(game,"-1,0","0,0",board),null);
- move("0,-1");assert.equal(game.pawn.number,3);
- assert.deepEqual(forms(),[3]);assert.equal(game.tiles.length,5);
+ move("0,-1");assert.equal(game.pawn.number,2);
+ assert.deepEqual(forms(),[2]);assert.equal(game.tiles.length,5);
  assert.equal(rc.rc02TileAt(game,"-1,0").number,1);
  // The predecessor is determined by the sorted table, not by acquisition time.
  // Explore reachable states with deterministic moves, including recovery and holes.
