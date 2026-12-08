@@ -1,0 +1,300 @@
+import {useEffect,useRef,useState} from "react";
+import type {PointerEvent as ReactPointerEvent,WheelEvent as ReactWheelEvent} from "react";
+import * as THREE from "three";
+import {rcCellAt,rcCellCoordinates,type RCBoard,type RCCell,type RCPoint} from "@/polytron/rc01Board";
+import {assessRC02Move,rc02TileAt,type RC02Game} from "@/polytron/rc02Game";
+import {makeRC3DPolytron,rcScreenWorld,rcVisualPawnRadius,rcVisualPawnHeight,RC_TILE_SURFACE_Z} from "@/experiments/rc01ThreeScene";
+import {RC01RapierFlight,RC_RAPIER_FIXED_STEP} from "@/experiments/rc01RapierFlight";
+import {createRC01CameraRig,type RCViewMode} from "@/experiments/rc01Camera";
+import {releaseRC01Renderer} from "@/experiments/rc01WebGLContext";
+import {rcDragAim} from "@/experiments/rc01TouchInput";
+import type {RCPawn} from "@/polytron/rc01Game";
+
+type Command={id:number;mode:RCViewMode;key:string};
+type Press={id:number;start:RCPoint;last:RCPoint;key:string|null;pointerType:string;drag:boolean;pawn:boolean};
+type Props={
+ board:RCBoard;game:RC02Game;selected:string|null;
+ command:Command;onSelect:(key:string)=>void;
+ onCommit:(from:string,to:string)=>void;onBusy:(busy:boolean)=>void;
+ onMode:(mode:RCViewMode)=>void;
+};
+type Actor=ReturnType<typeof makeRC3DPolytron>;
+function numberSprite(n:number,size:number){
+ const canvas=document.createElement("canvas");canvas.width=128;canvas.height=64;
+ const ctx=canvas.getContext("2d");
+ if(ctx){ctx.font="bold 35px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#244238";ctx.fillText(String(n),64,32);}
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false});
+ const sprite=new THREE.Sprite(material);sprite.scale.set(size*.65,size*.325,1);
+ return {sprite,dispose(){texture.dispose();material.dispose();}};
+}
+function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+ renderer.setPixelRatio(Math.min(1.7,window.devicePixelRatio||1));
+ renderer.setSize(board.width,board.height,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
+ const scene=new THREE.Scene();scene.background=new THREE.Color("#edf0ee");
+ const view=createRC01CameraRig(board);
+ scene.add(new THREE.HemisphereLight(0xf8fff7,0x7e969a,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2.7);sun.position.set(-160,260,530);scene.add(sun);
+ const rim=new THREE.DirectionalLight(0xa7d8ef,.65);rim.position.set(240,-120,350);scene.add(rim);
+ const shape=new THREE.Shape();
+ for(let i=0;i<6;i++){const a=i*Math.PI/3,r=board.size-1.6;
+  if(i===0)shape.moveTo(r*Math.cos(a),r*Math.sin(a));
+  else shape.lineTo(r*Math.cos(a),r*Math.sin(a));}
+ shape.closePath();
+ const hex=new THREE.ExtrudeGeometry(shape,{depth:2.8,steps:1,bevelEnabled:true,
+  bevelSegments:1,bevelThickness:.45,bevelSize:.45});
+ const outline=new THREE.BufferGeometry().setFromPoints(Array.from({length:6},(_,i)=>
+  new THREE.Vector3(Math.cos(i*Math.PI/3)*(board.size-1.3),
+   Math.sin(i*Math.PI/3)*(board.size-1.3),RC_TILE_SURFACE_Z+.12)));
+ const materials=[
+  new THREE.MeshStandardMaterial({color:"#f2f4f1",roughness:.96}),
+  new THREE.MeshStandardMaterial({color:"#d2e9dd",roughness:.79})
+ ];
+ const border=new THREE.LineBasicMaterial({color:"#70817a"});
+ const centerBorder=new THREE.LineBasicMaterial({color:"#318662"});
+ const byKey=new Map(board.cells.map(c=>[c.key,c]));
+ for(const cell of board.cells){
+  const tile=new THREE.Mesh(hex,materials[cell.nucleus?1:0]);
+  tile.position.copy(rcScreenWorld(board,cell));scene.add(tile);
+  const line=new THREE.LineLoop(outline,cell.nucleus?centerBorder:border);
+  line.position.copy(tile.position);scene.add(line);
+ }
+ const markerGeo=new THREE.CircleGeometry(board.size-2,6);
+ const selectionMaterial=new THREE.MeshBasicMaterial({color:0x398ac9,transparent:true,opacity:.22,depthWrite:false});
+ const targetMaterial=new THREE.MeshBasicMaterial({color:0x25b587,transparent:true,opacity:.38,depthWrite:false});
+ const proxyMaterial=new THREE.MeshBasicMaterial({color:0x6da6bb,transparent:true,opacity:.29,depthWrite:false});
+ const markers=[selectionMaterial,targetMaterial,proxyMaterial].map(material=>{
+  const mesh=new THREE.Mesh(markerGeo,material);mesh.visible=false;scene.add(mesh);return mesh;
+ });
+ const [selection,target,proxy]=markers;
+ const highlight=(m:THREE.Mesh,key:string|null)=>{
+  const cell=key?byKey.get(key):undefined;m.visible=!!cell;
+  if(cell)m.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+.18));
+ };
+ const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-RC_TILE_SURFACE_Z);
+ const ground=(point:RCPoint):RCPoint|null=>{
+  ray.setFromCamera(new THREE.Vector2(point.x/board.width*2-1,1-point.y/board.height*2),view.camera);
+  const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());
+  return hit?{x:hit.x+board.width/2,y:board.height/2-hit.y}:null;
+ };
+ const hitCell=(point:RCPoint):RCCell|null=>{
+  const g=ground(point);return g?rcCellAt(board,g.x,g.y):null;
+ };
+ let actor:Actor|null=null,actorKey="";
+ let lastGame:RC02Game|null=null;
+ const tiles=new Map<string,{actor:Actor;label:ReturnType<typeof numberSprite>;signature:string}>();
+ const clearTile=(key:string)=>{
+  const t=tiles.get(key);if(!t)return;
+  scene.remove(t.actor.root,t.label.sprite);t.actor.dispose();t.label.dispose();tiles.delete(key);
+ };
+ function sync(game:RC02Game){
+  if(game===lastGame)return;
+  lastGame=game;
+  const p=game.pawn,key=[p.number,p.row,p.col].join(":");
+  if(!actor||key!==actorKey){
+   if(actor){scene.remove(actor.root);actor.dispose();}
+   actor=makeRC3DPolytron(p,rcVisualPawnRadius(board));actorKey=key;scene.add(actor.root);
+  }
+  actor.root.position.copy(rcScreenWorld(board,byKey.get(p.cellKey)!,rcVisualPawnHeight(board)));
+  for(const [key] of tiles)if(!game.tiles.some(t=>t.cellKey===key))clearTile(key);
+  for(const t of game.tiles){
+   const signature=[t.number,t.row,t.col].join(":");
+   if(tiles.get(t.cellKey)?.signature===signature)continue;
+   clearTile(t.cellKey);
+   // A tile is a flattened, stationary projection of the SAME Conway mesh,
+   // not another living Polytron or a second game pawn.
+   const model=makeRC3DPolytron({...p,...t} as RCPawn,board.size*.56);
+   const cell=byKey.get(t.cellKey)!;
+   model.root.scale.z=.06;
+   model.root.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+3));
+   scene.add(model.root);
+   const label=numberSprite(t.number,board.size);
+   label.sprite.position.copy(rcScreenWorld(board,{x:cell.x,y:cell.y+board.size*.59},RC_TILE_SURFACE_Z+4));
+   scene.add(label.sprite);tiles.set(t.cellKey,{actor:model,label,signature});
+  }
+ }
+ function hitPawn(point:RCPoint){
+  if(!actor)return false;
+  ray.setFromCamera(new THREE.Vector2(point.x/board.width*2-1,1-point.y/board.height*2),view.camera);
+  return ray.intersectObject(actor.root,true).length>0;
+ }
+ return {view,renderer,scene,ground,hitCell,hitPawn,sync,
+  actor:()=>actor,
+  selected:(key:string|null)=>highlight(selection,key),
+  aim:(point:RCPoint|null,key:string|null,recover:boolean)=>{
+   highlight(target,key);targetMaterial.color.set(recover?0xe28b53:0x25b587);
+   const g=point?ground(point):null;proxy.visible=!!g;
+   if(g)proxy.position.copy(rcScreenWorld(board,g,RC_TILE_SURFACE_Z+.5));
+  },
+  dispose(){
+   for(const key of [...tiles.keys()])clearTile(key);
+   if(actor){scene.remove(actor.root);actor.dispose();}
+   hex.dispose();outline.dispose();markerGeo.dispose();
+   for(const m of [...materials,border,centerBorder,selectionMaterial,targetMaterial,proxyMaterial])m.dispose();
+   releaseRC01Renderer(renderer,canvas);
+  }
+ };
+}
+export default function RC02ThreeBoard(props:Props){
+ const {board,command}=props;
+ const canvasRef=useRef<HTMLCanvasElement>(null);
+ const worldRef=useRef<ReturnType<typeof createWorld>|null>(null);
+ const latest=useRef(props);latest.current=props;
+ const press=useRef<Press|null>(null);
+ const contacts=useRef(new Map<number,RCPoint>());
+ const gesture=useRef<{mid:RCPoint;distance:number}|null>(null);
+ const suppress=useRef(false);
+ const flightRef=useRef<RC01RapierFlight|null>(null);
+ const busy=useRef(false);
+ const epoch=useRef(0);
+ const [hint,setHint]=useState("");
+ const [error,setError]=useState("");
+ const coords=(e:{clientX:number;clientY:number;currentTarget:HTMLCanvasElement})=>{
+  const r=e.currentTarget.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*board.width/r.width,y:(e.clientY-r.top)*board.height/r.height};
+ };
+ const resetPress=()=>{
+  press.current=null;worldRef.current?.aim(null,null,false);setHint("");
+ };
+ useEffect(()=>{
+  const canvas=canvasRef.current;if(!canvas)return;
+  let world:ReturnType<typeof createWorld>;
+  try{world=createWorld(board,canvas);}
+  catch{setError("WebGL is unavailable. Try reopening the game in your browser.");return;}
+  setError("");worldRef.current=world;
+  const ticket=++epoch.current;
+  let raf=0,last=0,acc=0;
+  const tick=(now:number)=>{
+   if(epoch.current!==ticket)return;
+   raf=requestAnimationFrame(tick);
+   const dt=last?Math.min(.045,(now-last)/1000):0;last=now;
+   world.view.step(dt);
+   if(!busy.current)world.sync(latest.current.game);
+   world.selected(latest.current.selected);
+   const flight=flightRef.current;
+   if(flight){
+    acc+=dt;
+    while(acc>=RC_RAPIER_FIXED_STEP){
+     acc-=RC_RAPIER_FIXED_STEP;
+     const frame=flight.step(),model=world.actor();
+     if(model){model.root.position.set(frame.attacker.position.x,frame.attacker.position.y,frame.attacker.position.z);
+      model.root.quaternion.set(frame.attacker.rotation.x,frame.attacker.rotation.y,
+       frame.attacker.rotation.z,frame.attacker.rotation.w);}
+     if(frame.done){
+      flightRef.current=null;flight.dispose();acc=0;
+      if(frame.success)latest.current.onCommit(flight.from,flight.to);
+      busy.current=false;latest.current.onBusy(false);break;
+     }
+    }
+   }else acc=0;
+   world.renderer.render(world.scene,world.view.camera);
+  };
+  world.sync(latest.current.game);raf=requestAnimationFrame(tick);
+  return ()=>{
+   ++epoch.current;cancelAnimationFrame(raf);
+   flightRef.current?.dispose();flightRef.current=null;
+   if(busy.current){busy.current=false;latest.current.onBusy(false);}
+   world.dispose();worldRef.current=null;contacts.current.clear();press.current=null;
+  };
+ },[board]);
+ useEffect(()=>{
+  const world=worldRef.current;if(!world)return;
+  const cell=board.cells.find(c=>c.key===command.key)??board.cells[0];
+  if(command.mode==="map")world.view.overview();
+  else world.view.focusOnCell(cell,command.mode);
+ },[board,command]);
+ const down=(e:ReactPointerEvent<HTMLCanvasElement>)=>{
+  if(e.pointerType==="mouse"&&e.button!==0)return;
+  const world=worldRef.current;if(!world||busy.current)return;
+  const p=coords(e);contacts.current.set(e.pointerId,p);
+  e.currentTarget.setPointerCapture(e.pointerId);
+  if(contacts.current.size>=2){
+   resetPress();suppress.current=true;
+   const [a,b]=[...contacts.current.values()];
+   gesture.current={mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+   return;
+  }
+  if(suppress.current)return;
+  const hit=world.hitPawn(p)?latest.current.game.pawn.cellKey:world.hitCell(p)?.key??null;
+  press.current={id:e.pointerId,start:p,last:p,key:hit,pointerType:e.pointerType,drag:false,
+   pawn:hit===latest.current.game.pawn.cellKey&&world.view.getMode()!=="subjective"};
+  e.preventDefault();
+ };
+ const move=(e:ReactPointerEvent<HTMLCanvasElement>)=>{
+  const world=worldRef.current;if(!world||!contacts.current.has(e.pointerId))return;
+  const p=coords(e);contacts.current.set(e.pointerId,p);
+  if(contacts.current.size>=2){
+   const [a,b]=[...contacts.current.values()];
+   const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},distance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+   if(gesture.current){
+    const from=world.ground(gesture.current.mid),to=world.ground(mid);
+    if(from&&to)world.view.panWorld(from.x-to.x,to.y-from.y);
+    world.view.zoomAt(distance/gesture.current.distance,to??undefined);
+    latest.current.onMode(world.view.getMode());
+   }
+   gesture.current={mid,distance};e.preventDefault();return;
+  }
+  const active=press.current;
+  if(!active||active.id!==e.pointerId||suppress.current||busy.current)return;
+  if(!active.drag&&Math.hypot(p.x-active.start.x,p.y-active.start.y)<9)return;
+  active.drag=true;
+  if(!active.pawn){
+   if(world.view.getMode()==="subjective")world.view.orbit(p.x-active.last.x,p.y-active.last.y);
+   else{const a=world.ground(active.last),b=world.ground(p);if(a&&b)world.view.panWorld(a.x-b.x,b.y-a.y);}
+   active.last=p;return;
+  }
+  const aim=rcDragAim(p,active.pointerType,board.height,e.currentTarget.getBoundingClientRect().height);
+  const cell=world.hitCell(aim),check=cell?assessRC02Move(latest.current.game,active.key!,cell.key,board):null;
+  world.aim(aim,check?.allowed?cell!.key:null,!!check?.recovered);
+  setHint(check?.allowed?rcCellCoordinates(cell!)+" · "+check.reason:check?.reason??"Aim at an adjacent cell.");
+  e.preventDefault();
+ };
+ const up=(e:ReactPointerEvent<HTMLCanvasElement>)=>{
+  contacts.current.delete(e.pointerId);
+  if(contacts.current.size<2)gesture.current=null;
+  const active=press.current,world=worldRef.current;
+  if(suppress.current){resetPress();if(!contacts.current.size)suppress.current=false;return;}
+  if(!active||active.id!==e.pointerId||!world)return;
+  const p=coords(e);
+  const dragged=active.drag||Math.hypot(p.x-active.start.x,p.y-active.start.y)>=9;
+  const aim=rcDragAim(p,active.pointerType,board.height,e.currentTarget.getBoundingClientRect().height);
+  const cell=world.hitCell(aim);resetPress();
+  if(!dragged){if(active.key)latest.current.onSelect(active.key);return;}
+  if(!active.pawn||!cell||!active.key||busy.current)return;
+  const g=latest.current.game,assessment=assessRC02Move(g,active.key,cell.key,board);
+  if(!assessment.allowed){setHint(assessment.reason);return;}
+  const from=board.cells.find(c=>c.key===active.key)!;
+  // The actual 3D Polytron starts moving ONLY on a legal drop. Stationary
+  // manifestation tiles are not collidable living actors.
+  busy.current=true;latest.current.onBusy(true);
+  const ticket=epoch.current;
+  const orientation=world.actor()?.root.quaternion;
+  void RC01RapierFlight.create({board,from,to:cell,attacker:g.pawn,victim:null,
+   attackerRotation:orientation?{x:orientation.x,y:orientation.y,z:orientation.z,w:orientation.w}:undefined
+  }).then(flight=>{
+   if(epoch.current!==ticket){flight.dispose();return;}
+   flightRef.current=flight;
+  }).catch(()=>{
+   if(epoch.current!==ticket)return;
+   busy.current=false;latest.current.onBusy(false);setHint("Movement could not start. Try again.");
+  });
+ };
+ const cancel=(e:ReactPointerEvent<HTMLCanvasElement>)=>{
+  contacts.current.delete(e.pointerId);if(contacts.current.size<2)gesture.current=null;
+  if(!contacts.current.size)suppress.current=false;resetPress();
+ };
+ const wheel=(e:ReactWheelEvent<HTMLCanvasElement>)=>{
+  const world=worldRef.current;if(!world||busy.current)return;
+  world.view.zoomAt(Math.exp(-Math.max(-180,Math.min(180,e.deltaY))*.002),world.ground(coords(e))??undefined);
+  latest.current.onMode(world.view.getMode());
+ };
+ return <>
+  <canvas className="rc01-three-board" ref={canvasRef} aria-label="Mutatron radius 2: drag the Polytron one neighbouring cell"
+   onPointerDown={down} onPointerMove={move} onPointerUp={up}
+   onPointerCancel={cancel} onLostPointerCapture={cancel} onWheel={wheel}/>
+  {hint&&<div className="rc01-touch-drag-hint" role="status">{hint}</div>}
+  {error&&<div className="rc02-webgl-error" role="alert">{error}</div>}
+ </>;
+}
