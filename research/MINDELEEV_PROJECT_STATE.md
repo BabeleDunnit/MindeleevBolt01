@@ -2,7 +2,7 @@
 
 **Documento canonico di continuità fra chat e sessioni di lavoro.**
 
-- **Ultima revisione:** 27 novembre 2026.
+- **Ultima revisione:** 8 dicembre 2026.
 - **Posizione canonica:** `main/research/MINDELEEV_PROJECT_STATE.md`.
 - **Codice sperimentale corrente:** [`experiment/kaleidoscope-radius`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius), **non** `main`.
 - **Funzione:** indice aggiornato di decisioni, implementazioni, verifiche e domande aperte. Non sostituisce le sessioni storiche, i test, il codice, né il [protocollo del Design Team](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/research/DESIGN_TEAM_PROTOCOLLO.md).
@@ -36,6 +36,7 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 | Sistema | Dove si trova | Stato alla revisione |
 | --- | --- | --- |
 | **Kaleidoscope Lab / Resonance Playground** | [`experiment/kaleidoscope-radius`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius) | **Prototipo attivo** delle ultime discussioni: Difficulty Analyzer, bilancio ENERGY, Dance, editor manifestazione |
+| **Mindeleev RC02** | [`release-candidate/rc02-manifestation-trail`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/release-candidate/rc02-manifestation-trail) | Nuova linea giocabile: singolo Polytrone, deposito/recupero di manifestazioni, nessuna ENERGY per ora |
 | **Mindeleev RC01** | [`release-candidate/rc01-mobile-board`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/release-candidate/rc01-mobile-board) | Linea distinta di boardplay, controlli touch e fisica; non confondere con il prototipo di risonanza |
 | **MindeleevSpatial (Unity)** | [Repository Unity](https://github.com/BabeleDunnit/MindeleevSpatial) | Fonte storica per il concetto originale di Dance e le sperimentazioni fisiche |
 | **Altri esperimenti** | Rami `experiments/*` e [ricerca storica](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius/research) | Studi e prototipi autonomi; non assumerli come versione corrente |
@@ -114,6 +115,20 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 **Interfaccia:** pannello nella sidebar **«Economia energetica»** con selettore modelli, valore Q0, esito teorico contemporaneo dei tre modelli, storico saldo per ogni commissione presentata; lo header e le anteprime mostrano variazioni con segno e condizioni di liquidità. **Comportamento originario del 27 novembre, SUPERATO il 30 novembre:** cambiare modello azzerava plancia, Home, saldo e storico; ora il selettore conserva integralmente la situazione per confrontare la **stessa risposta** nei tre modelli, senza nuove richieste. Il Difficulty Analyzer **non cambia solver**, ma le sue cinque strategie e frontiere mostrano l'esito dell'economia selezionata: sono **previsioni euristiche non ricalibrate** al modello.
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
+
+### RC02 — traccia delle manifestazioni, ispirazione Mancala — 8 dicembre 2026
+
+**Mandato dell'autore:** nuova Release Candidate giocabile, non un laboratorio. Derivata direttamente da RC01 (base `d8d9a3127bca7537ccbc8b9d5eac2cde0a836912`), senza modificare le regole RC01 o quelle dei laboratori. [Ramo RC02](https://github.com/BabeleDunnit/MindeleevBolt01/tree/release-candidate/rc02-manifestation-trail).
+
+- Mutatron di raggio 2 (19 celle, nucleo + anelli da 6 e 12); identico ingombro orizzontale rispetto al board RC01 nello stesso stage, centro preservato. Tutte le celle inizialmente vuote eccetto un unico Polytrone nominato (Seal 1), al centro. La sua Mindeleev Table personale contiene le manifestazioni 1–6, corrente 6; palette iniziale RC01 (row 2, col 4).
+- Drag/drop solo a una cella esagonale confinante. A ogni partenza da una cella non nucleare, la forma corrente viene depositata sotto forma di tile nella cella di origine e tolta dalla tavola; entrando in cella vuota si assume il maggiore numero precedente ancora disponibile. Entrando su un tile lo si rimuove e si recupera nella tavola, assumendone immediatamente la forma, anche quando il Polytrone aveva una sola manifestazione.
+- **Interpretazioni iniziali esplicite da verificare col playtest:** dal nucleo non si deposita e non si perde nulla; verso un tile si deposita comunque la forma di partenza, salvo il nucleo, e il recupero sostituisce la regressione. Se non esiste una forma precedente, non è consentita una mossa verso una cella vuota (anche verso il nucleo); si può recuperare un tile adiacente. Le sei manifestazioni sono conservate, ciascuna esiste esattamente una volta tra tavola e tile. Non c'è ancora obiettivo finale, vittoria/sconfitta, punteggio o regola ENERGY: nessuna meccanica di acquisto, fusione, Home, evoluzione automatica, risonanza o entanglement importata.
+- Nuovo motore puro `src/polytron/rc02Game.ts`; `src/experiments/RC02ThreeBoard.tsx` usa le geometrie Conway, camera, Rapier e puntamento touch della RC01. Durante il drag solo proxy della cella, highlight/preview della mossa; movimento fisico dopo drop valido; deposito/recupero a fine movimento. I tile sono proiezioni appiattite della geometria con numero, non altri Polytroni viventi.
+- `src/experiments/MindeleevRC02.tsx` e CSS: UI mobile-first, MAP/AREA/3D, contatore mosse, tavola personale sempre visibile, inspector di celle vuote/tile/Polytrone con numero, DNA, gruppo/periodo, palette, preview 3D e forme della tavola ispezionabili; reset. Nessuna modifica alle forme tramite inspector.
+- `scripts/check-mindeleev-rc02.mjs`: regressioni su footprint, 19 celle, adiacenze, deposito/recupero, eccezioni del centro/ultima forma, conservazione e stati raggiungibili. TypeScript e regressioni RC01 incluse nella CI. Playtest touch reale ancora necessario.
+- **Pubblicazione separata:** [RC02](https://babeledunnit.github.io/MindeleevBolt01/rc02/?experiment=mindeleev-rc02); workflow `pages-rc02-manifestation-trail.yml` assembla il sito v006 precedentemente verificato al root e RC02 in `/rc02/` per mantenere anche RC01 e Potential Laboratory. La route root `?experiment=mindeleev-rc02` reindirizza a RC02. Non dichiarare deploy riuscito senza controllare l'esito Actions. Il workflow del laboratorio non è stato modificato: un suo futuro deploy richiederà conservare anche la directory RC02.
+
+**Prossima domanda:** che cosa rende interessante la distribuzione e il recupero delle sei forme? Stabilire attraverso gioco diretto l'obiettivo (pattern, raccolta/ordine, percorso, configurazione finale) e soltanto dopo introdurre ENERGY o altre regole.
 
 ### Potential Laboratory v006 — entanglement orbitale delle scelte — 4 dicembre 2026
 
