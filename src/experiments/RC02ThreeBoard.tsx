@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,WheelEvent as ReactWheelEvent} from "react";
 import * as THREE from "three";
 import {rcCellAt,rcCellCoordinates,type RCBoard,type RCCell,type RCPoint} from "@/polytron/rc01Board";
-import {assessRC02Move,rc02TileAt,type RC02Game} from "@/polytron/rc02Game";
+import {assessRC02Move,type RC02Game} from "@/polytron/rc02Game";
 import {makeRC3DPolytron,rcScreenWorld,rcVisualPawnRadius,rcVisualPawnHeight,RC_TILE_SURFACE_Z} from "@/experiments/rc01ThreeScene";
 import {RC01RapierFlight,RC_RAPIER_FIXED_STEP} from "@/experiments/rc01RapierFlight";
 import {createRC01CameraRig,type RCViewMode} from "@/experiments/rc01Camera";
