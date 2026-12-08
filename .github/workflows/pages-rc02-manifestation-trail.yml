@@ -1,0 +1,80 @@
+name: Pages · Mindeleev RC02
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - release-candidate/rc02-manifestation-trail
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: mindeleev-pages
+  cancel-in-progress: false
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: phase-lab
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: RC02 rules, reachable states and mobile UI
+        run: node scripts/check-mindeleev-rc02.mjs
+      - name: Preserve RC01 board, touch and physics regressions
+        run: node scripts/check-mindeleev-rc01.mjs
+      - name: Build RC02 into its separate public directory
+        run: |
+          node scripts/build-phenotype-atlas.mjs
+          npm run build -- --base /MindeleevBolt01/rc02/
+          test -f dist/index.html
+          grep -r -q 'RELEASE CANDIDATE 02' dist/assets/
+          mkdir -p "$RUNNER_TEMP/rc02"
+          cp -a dist/. "$RUNNER_TEMP/rc02/"
+      # Preserve the last successfully published laboratory v006 at the
+      # root and all old URLs, including RC01. Do NOT alter its branch.
+      - uses: actions/checkout@v4
+        with:
+          ref: 8c4bd5d284b6d09f7c4c84bde92956ca0a307433
+          path: published-labs
+      - name: Rebuild the already verified laboratory release v006
+        working-directory: published-labs
+        run: |
+          npm ci
+          node scripts/build-phenotype-atlas.mjs
+          npm run build
+          test -f dist/index.html
+          grep -r -q 'Potential Laboratory' dist/assets/
+          grep -r -q 'RELEASE CANDIDATE 01' dist/assets/
+      - name: Assemble Pages site and compatible RC02 route
+        run: |
+          mkdir -p "$RUNNER_TEMP/site/rc02"
+          cp -a published-labs/dist/. "$RUNNER_TEMP/site/"
+          cp -a "$RUNNER_TEMP/rc02/." "$RUNNER_TEMP/site/rc02/"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"]) / "site" / "index.html"
+          s = p.read_text()
+          script = """<script>if(new URLSearchParams(location.search).get('experiment')==='mindeleev-rc02'){location.replace(new URL('./rc02/'+location.search+location.hash,location.href));}</script>"""
+          assert "</head>" in s
+          p.write_text(s.replace("</head>",script+"</head>",1))
+          PY
+          test -f "$RUNNER_TEMP/site/rc02/index.html"
+          grep -q '/MindeleevBolt01/rc02/assets/' "$RUNNER_TEMP/site/rc02/index.html"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+      - name: Allow GitHub Pages artifact metadata to propagate
+        run: sleep 12
+      - id: deployment
+        uses: actions/deploy-pages@v4
