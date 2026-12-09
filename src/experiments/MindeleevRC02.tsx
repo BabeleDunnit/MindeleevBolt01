@@ -19,6 +19,7 @@ export default function MindeleevRC02(){
  const [selected,setSelected]=useState(RC02_CENTER);
  const [sheet,setSheet]=useState(false);
  const [inspectNumber,setInspectNumber]=useState<number|null>(null);
+ const [inspectTile,setInspectTile]=useState(false);
  const [busy,setBusy]=useState(false);
  const [mode,setMode]=useState<RCViewMode>("map");
  const [command,setCommand]=useState({id:0,mode:"map" as RCViewMode,key:RC02_CENTER});
@@ -42,19 +43,19 @@ export default function MindeleevRC02(){
  };
  const commit=(from:string,to:string)=>{
   setGame(old=>moveRC02Pawn(old,from,to,board)??old);
-  setSelected(to);setInspectNumber(null);
+  setSelected(to);setInspectNumber(null);setInspectTile(false);
  };
- const select=(key:string)=>{setSelected(key);setInspectNumber(null);};
+ const select=(key:string)=>{setSelected(key);setInspectNumber(null);setInspectTile(false);};
  const cell=board.cells.find(c=>c.key===selected)!;
  const pawnSelected=game.pawn.cellKey===selected;
  const tile=rc02TileAt(game,selected);
- const cellManifestation=pawnSelected?game.pawn:tile;
+ const cellManifestation=pawnSelected&&!inspectTile?(game.pawn.number?game.pawn:undefined):tile;
  const lens=pawnSelected&&inspectNumber!==null?
   game.pawn.manifestations.find(m=>m.number===inspectNumber):undefined;
- const inspected:RCManifestation|undefined=lens??cellManifestation;
+ const inspected:RCManifestation|undefined=inspectTile?tile:lens??cellManifestation;
  const model:RCPawn|undefined=inspected?{...game.pawn,...inspected,cellKey:selected}:undefined;
  const move=assessRC02Move(game,game.pawn.cellKey,selected,board);
- const cellLabel=pawnSelected?"Polytron · form "+game.pawn.number:
+ const cellLabel=pawnSelected?(game.pawn.number?"Polytron · form "+game.pawn.number:"Polytron · exhausted")+(tile?" · tile "+tile.number:""):
   tile?"Tile · form "+tile.number:cell.nucleus?"Nucleus · empty":"Empty cell";
  const setView=(next:RCViewMode)=>{
   setMode(next);setCommand(old=>({id:old.id+1,mode:next,key:selected}));
@@ -62,7 +63,7 @@ export default function MindeleevRC02(){
  const reset=()=>{
   if(busyRef.current)return;
   setGame(initialRC02Game());setSelected(RC02_CENTER);setSheet(false);
-  setInspectNumber(null);setMode("map");
+  setInspectNumber(null);setInspectTile(false);setMode("map");
   setCommand(old=>({id:old.id+1,mode:"map",key:RC02_CENTER}));
  };
  return <main className="rc01-page rc02-page">
@@ -91,7 +92,7 @@ export default function MindeleevRC02(){
    <div className="rc02-bottom">
     <div className="rc02-selected">
      <div><small>CELL {rcCellCoordinates(cell)}</small><strong>{cellLabel}</strong></div>
-     <button type="button" disabled={busy} onClick={()=>{setInspectNumber(null);setSheet(true);}}>
+     <button type="button" disabled={busy} onClick={()=>{setInspectNumber(null);setInspectTile(false);setSheet(true);}}>
       Info
      </button>
     </div>
@@ -100,6 +101,7 @@ export default function MindeleevRC02(){
       select(game.pawn.cellKey);setSheet(true);
      }}><small>MINDELEEV TABLE</small><strong>{pawnIdentity(game.pawn)}</strong></button>
      <div className="rc02-manifestation-strip">
+      {!game.pawn.manifestations.length&&<small>EMPTY · IMMOBILE</small>}
       {game.pawn.manifestations.map(m=><span key={m.number}
        className={m.number===game.pawn.number?"current":""}
        aria-label={"Form "+m.number+(m.number===game.pawn.number?" · current":"")}>{m.number}</span>)}
@@ -119,7 +121,7 @@ export default function MindeleevRC02(){
     <h2>{pawnSelected?pawnIdentity(game.pawn):tile?"Manifestation tile":cell.nucleus?"Nucleus":"Empty cell"}</h2>
     <dl className="rc01-details">
      <div><dt>Cell (ring, idxInRing)</dt><dd>{rcCellCoordinates(cell)}</dd></div>
-     <div><dt>Occupancy</dt><dd>{pawnSelected?"Living Polytron":tile?"Deposited tile":"Empty"}</dd></div>
+     <div><dt>Occupancy</dt><dd>{pawnSelected?(tile?"Polytron + deposited tile":"Living Polytron"):tile?"Deposited tile":"Empty"}</dd></div>
      {model&&<>
       <div><dt>Polytronic Number</dt><dd>{model.number}{pawnSelected&&lens&&lens.number!==game.pawn.number?" · available":""}</dd></div>
       <div><dt>Conway DNA</dt><dd>{pawnDNA(model)}</dd></div>
@@ -128,27 +130,34 @@ export default function MindeleevRC02(){
        <span className="rc01-palette-continuous" style={{background:gradientCss(
         pawnPalette(model).primary.hex,pawnPalette(model).secondary.hex)}}/></dd></div>
      </>}
-     {pawnSelected&&<div><dt>Current manifestation</dt><dd>{game.pawn.number}</dd></div>}
+     {pawnSelected&&<div><dt>Current manifestation</dt><dd>{game.pawn.number||"None · immobile"}</dd></div>}
+     {pawnSelected&&tile&&<>
+      <div><dt>Tile beneath Polytron</dt><dd>{tile.number} · {pawnPalette({...game.pawn,...tile}).name}</dd></div>
+      <div><dt>Tile group / period</dt><dd>{groupOf(tile.number)} / {periodOf(tile.number)}</dd></div>
+      <div><dt>Inspect geometry</dt><dd><button type="button" className="rc02-inspect-toggle" onClick={()=>{setInspectTile(v=>!v);setInspectNumber(null);}}>
+       {inspectTile?"Inspect Polytron":"Inspect tile"}</button></dd></div>
+     </>}
      {!pawnSelected&&<div><dt>Move from current cell</dt><dd>{move.allowed?move.reason:move.reason}</dd></div>}
     </dl>
     {pawnSelected&&<section className="rc02-table-inspector">
-     <h3>Personal Mindeleev Table · {game.pawn.manifestations.length} / 6</h3>
+     <h3>Personal Mindeleev Table · {game.pawn.manifestations.length} / 5</h3>
      <p>These are the manifestations currently held by this Polytron, not a chronological history.
       Select a form to inspect its geometry; the current form changes only through a move.</p>
      <div className="rc02-table-entries">
       {game.pawn.manifestations.map(m=>{
        const isCurrent=m.number===game.pawn.number;
-       const preview=inspectNumber===m.number||(inspectNumber===null&&isCurrent);
+       const preview=!inspectTile&&(inspectNumber===m.number||(inspectNumber===null&&isCurrent));
        return <button type="button" key={m.number} aria-pressed={preview}
-        onClick={()=>setInspectNumber(isCurrent?null:m.number)}>
+        onClick={()=>{setInspectTile(false);setInspectNumber(isCurrent?null:m.number);}}>
         <strong>{m.number}</strong><span>{pawnDNA({...game.pawn,...m})}</span>
         <small>{isCurrent?"Current":"Available"}</small>
        </button>;
       })}
      </div>
     </section>}
-    {cell.nucleus&&<p className="rc02-rule-note">Leaving the nucleus does not deposit a tile or remove a manifestation.</p>}
-    {tile&&<p className="rc02-rule-note">Moving onto this tile recovers form {tile.number} into the personal table and makes it the current form.</p>}
+    {cell.nucleus&&<p className="rc02-rule-note">The first move deposits a tile in the destination. The nucleus cannot be re-entered.</p>}
+    {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Entering this cell from another cell recovers form {tile.number} and makes it current, without depositing another tile.</p>}
+    {pawnSelected&&!game.pawn.manifestations.length&&<p className="rc02-rule-note">All five manifestations are on the board. The Polytron cannot move.</p>}
    </section>
   </div>}
  </main>;

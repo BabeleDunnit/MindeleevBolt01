@@ -4,8 +4,8 @@ import type {RCPawn,RCManifestation} from "@/polytron/rc01Game";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=1;
-export const RC02_INITIAL_NUMBERS=[1,2,3,4,5,6] as const;
+export const RC02_VERSION=2;
+export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawn:RCPawn;tiles:RC02Tile[];moves:number;lastAction:string};
 export type RC02Assessment={
@@ -35,32 +35,32 @@ const same=(a:RCManifestation,b:RCManifestation)=>
 export function initialRC02Game():RC02Game{
  const table=RC02_INITIAL_NUMBERS.map(number=>({number,row:2,col:4}));
  return {
-  pawn:{seal:1,cellKey:RC02_CENTER,...table[5],manifestations:table},
+  pawn:{seal:1,cellKey:RC02_CENTER,...table[0],manifestations:table},
   tiles:[],moves:0,lastAction:"Move the Polytron from the nucleus to a neighbouring cell."
  };
 }
 export const rc02TileAt=(game:RC02Game,key:string)=>game.tiles.find(t=>t.cellKey===key);
 export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  const p=game.pawn,keys=new Set(board.cells.map(c=>c.key));
- if(p.seal!==1||!keys.has(p.cellKey)||!p.manifestations.length||
-  !p.manifestations.some(m=>same(m,p))||
+ if(p.seal!==1||!keys.has(p.cellKey)||
+  (p.manifestations.length?!p.manifestations.some(m=>same(m,p)):p.number!==0)||
+  (p.cellKey===RC02_CENTER&&(game.moves!==0||game.tiles.length!==0))||
   new Set(game.tiles.map(t=>t.cellKey)).size!==game.tiles.length||
-  game.tiles.some(t=>!keys.has(t.cellKey)||t.cellKey===RC02_CENTER||t.cellKey===p.cellKey))
+  game.tiles.some(t=>!keys.has(t.cellKey)||t.cellKey===RC02_CENTER))
   return false;
  const all=[...p.manifestations,...game.tiles];
- return all.length===6&&
+ return all.length===RC02_INITIAL_NUMBERS.length&&
   [...all].sort((a,b)=>a.number-b.number).every((m,i)=>
    m.number===RC02_INITIAL_NUMBERS[i]&&m.row===2&&m.col===4)&&
   p.manifestations.every((m,i)=>i===0||p.manifestations[i-1].number<m.number);
 }
-/** Evaluate and commit using the SAME pure rule. No ENERGY, Home, automatic
- * evolution, duplicate manifestations or new permanent identities.
- * Departure from the nucleus is exempt from deposit and loss.
- * Every other departure deposits the current manifestation, even when
- * the destination holds a tile. A recovered tile is removed from the board
- * and becomes the current manifestation, taking precedence over regression.
- * If no strictly lower manifestation exists, an empty destination is illegal:
- * we never invent a form or wrap around the table.
+/** Destination sowing and harvesting. A move onto an empty cell transfers
+ * the explicit manifestation to a tile UNDER the living Polytron, including
+ * the first move out of the nucleus. A move onto a tile transfers only that
+ * tile back into the personal table. Nothing is deposited at departure.
+ * The next held number follows ascending table order, cycling to the first
+ * remaining number if necessary. Number 0 is an internal sentinel for the
+ * exhausted identity, not a polytronic manifestation. Exhaustion is terminal.
  */
 export function assessRC02Move(game:RC02Game,source:string,target:string,board:RCBoard):RC02Assessment{
  const reject=(reason:string):RC02Assessment=>
@@ -70,14 +70,15 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   return reject("Choose one adjacent cell.");
  if(!validateRC02Game(game,board))return reject("Invalid manifestation state.");
  const p=game.pawn;
+ if(to.nucleus)return reject("The nucleus cannot be entered.");
+ if(!p.manifestations.length)return reject("No manifestations remain. The Polytron cannot move.");
  const recovered=rc02TileAt(game,target)??null;
- const deposited=from.nucleus?null:{...manifestation(p),cellKey:source};
+ const deposited=recovered?null:{...manifestation(p),cellKey:target};
  const remaining=p.manifestations.filter(m=>!deposited||!same(m,deposited));
  const table=[...remaining,...(recovered?[manifestation(recovered)]:[])]
   .sort((a,b)=>a.number-b.number);
- const current=recovered?manifestation(recovered):from.nucleus?manifestation(p):
-  [...remaining].reverse().find(m=>m.number<p.number);
- if(!current)return reject("No earlier manifestation remains. Recover a tile instead.");
+ const current=recovered?manifestation(recovered):
+  (table.find(m=>m.number>p.number)??table[0]??{number:0,row:p.row,col:p.col});
  const tiles=game.tiles.filter(t=>t.cellKey!==target);
  if(deposited)tiles.push(deposited);
  const next:RC02Game={
@@ -85,7 +86,7 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   tiles,moves:game.moves+1,
   lastAction:(deposited?"Deposit #"+deposited.number+" · ":"")+
    (recovered?"Recover #"+recovered.number+" · ":"")+
-   "Form #"+current.number+" at "+rcCellCoordinates(to)
+   (current.number?"Form #"+current.number:"No manifestations remaining")+" at "+rcCellCoordinates(to)
  };
  if(!validateRC02Game(next,board))return reject("Move would violate manifestation conservation.");
  return {allowed:true,reason:next.lastAction,next,deposited,recovered};

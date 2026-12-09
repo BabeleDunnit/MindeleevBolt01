@@ -8,7 +8,7 @@ import {RC01RapierFlight,RC_RAPIER_FIXED_STEP} from "@/experiments/rc01RapierFli
 import {createRC01CameraRig,type RCViewMode} from "@/experiments/rc01Camera";
 import {releaseRC01Renderer} from "@/experiments/rc01WebGLContext";
 import {rcDragAim} from "@/experiments/rc01TouchInput";
-import type {RCPawn} from "@/polytron/rc01Game";
+import {pawnPalette,type RCPawn} from "@/polytron/rc01Game";
 
 type Command={id:number;mode:RCViewMode;key:string};
 type Press={id:number;start:RCPoint;last:RCPoint;key:string|null;pointerType:string;drag:boolean;pawn:boolean};
@@ -19,6 +19,15 @@ type Props={
  onMode:(mode:RCViewMode)=>void;
 };
 type Actor=ReturnType<typeof makeRC3DPolytron>;
+/** The identity remains visible when its last form has been sown.
+ * This is a neutral marker, not a fictitious polytronic number 0. */
+function makeExhaustedActor(radius:number):Actor{
+ const root=new THREE.Group(),spin=new THREE.Group();
+ const geometry=new THREE.SphereGeometry(radius*.42,16,12);
+ const material=new THREE.MeshStandardMaterial({color:"#839b91",transparent:true,opacity:.65,wireframe:true});
+ spin.add(new THREE.Mesh(geometry,material));root.add(spin);
+ return {root,spin,dispose(){geometry.dispose();material.dispose();}};
+}
 function numberSprite(n:number,size:number){
  const canvas=document.createElement("canvas");canvas.width=128;canvas.height=64;
  const ctx=canvas.getContext("2d");
@@ -71,7 +80,7 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
  const [selection,target,proxy]=markers;
  const highlight=(m:THREE.Mesh,key:string|null)=>{
   const cell=key?byKey.get(key):undefined;m.visible=!!cell;
-  if(cell)m.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+.18));
+  if(cell)m.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+.22));
  };
  const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),-RC_TILE_SURFACE_Z);
  const ground=(point:RCPoint):RCPoint|null=>{
@@ -84,10 +93,11 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
  };
  let actor:Actor|null=null,actorKey="";
  let lastGame:RC02Game|null=null;
- const tiles=new Map<string,{actor:Actor;label:ReturnType<typeof numberSprite>;signature:string}>();
+ const tileBaseGeo=new THREE.CircleGeometry(board.size*.92,6);
+ const tiles=new Map<string,{actor:Actor;base:THREE.Mesh<THREE.CircleGeometry,THREE.MeshBasicMaterial>;label:ReturnType<typeof numberSprite>;signature:string}>();
  const clearTile=(key:string)=>{
   const t=tiles.get(key);if(!t)return;
-  scene.remove(t.actor.root,t.label.sprite);t.actor.dispose();t.label.dispose();tiles.delete(key);
+  scene.remove(t.actor.root,t.base,t.label.sprite);t.actor.dispose();t.base.material.dispose();t.label.dispose();tiles.delete(key);
  };
  function sync(game:RC02Game){
   if(game===lastGame)return;
@@ -95,7 +105,7 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
   const p=game.pawn,key=[p.number,p.row,p.col].join(":");
   if(!actor||key!==actorKey){
    if(actor){scene.remove(actor.root);actor.dispose();}
-   actor=makeRC3DPolytron(p,rcVisualPawnRadius(board));actorKey=key;scene.add(actor.root);
+   actor=p.number===0?makeExhaustedActor(rcVisualPawnRadius(board)):makeRC3DPolytron(p,rcVisualPawnRadius(board));actorKey=key;scene.add(actor.root);
   }
   actor.root.position.copy(rcScreenWorld(board,byKey.get(p.cellKey)!,rcVisualPawnHeight(board)));
   for(const [key] of tiles)if(!game.tiles.some(t=>t.cellKey===key))clearTile(key);
@@ -105,14 +115,19 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
    clearTile(t.cellKey);
    // A tile is a flattened, stationary projection of the SAME Conway mesh,
    // not another living Polytron or a second game pawn.
-   const model=makeRC3DPolytron({...p,...t} as RCPawn,board.size*.56);
+   const model=makeRC3DPolytron({...p,...t} as RCPawn,board.size*.88);
    const cell=byKey.get(t.cellKey)!;
    model.root.scale.z=.06;
    model.root.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+3));
-   scene.add(model.root);
+   const base=new THREE.Mesh(tileBaseGeo,new THREE.MeshBasicMaterial({
+    color:new THREE.Color(pawnPalette({...p,...t}).primary.hex).lerp(new THREE.Color("#e6ebe7"),.53)
+   }));
+   base.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+.09));
+   scene.add(base,model.root);
    const label=numberSprite(t.number,board.size);
-   label.sprite.position.copy(rcScreenWorld(board,{x:cell.x,y:cell.y+board.size*.59},RC_TILE_SURFACE_Z+4));
-   scene.add(label.sprite);tiles.set(t.cellKey,{actor:model,label,signature});
+   label.sprite.position.copy(rcScreenWorld(board,{x:cell.x,y:cell.y+board.size*.74},RC_TILE_SURFACE_Z+4));
+   label.sprite.renderOrder=25;
+   scene.add(label.sprite);tiles.set(t.cellKey,{actor:model,base,label,signature});
   }
  }
  function hitPawn(point:RCPoint){
@@ -131,7 +146,7 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
   dispose(){
    for(const key of [...tiles.keys()])clearTile(key);
    if(actor){scene.remove(actor.root);actor.dispose();}
-   hex.dispose();outline.dispose();markerGeo.dispose();
+   hex.dispose();outline.dispose();markerGeo.dispose();tileBaseGeo.dispose();
    for(const m of [...materials,border,centerBorder,selectionMaterial,targetMaterial,proxyMaterial])m.dispose();
    releaseRC01Renderer(renderer,canvas);
   }

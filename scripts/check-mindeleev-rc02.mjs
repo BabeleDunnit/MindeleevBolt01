@@ -37,47 +37,54 @@ try{
   assert.deepEqual(next,assessment.next);
   game=next;
   assert(rc.validateRC02Game(game,board));
-  assert.equal(count(),6,"Every manifestation must exist exactly once");
+  assert.equal(count(),5,"Every manifestation must exist exactly once");
   return assessment;
  };
  assert.equal(game.pawn.cellKey,"0,0");
- assert.equal(game.pawn.number,6);
- assert.deepEqual(forms(),[1,2,3,4,5,6]);
+ assert.equal(game.pawn.number,1);
+ assert.deepEqual(forms(),[1,2,3,4,5]);
  assert.equal(game.tiles.length,0);
  assert.equal(rc.moveRC02Pawn(game,"0,0","2,0",board),null);
  assert.equal(rc.moveRC02Pawn(game,"1,0","0,0",board),null);
  assert.equal(rc.moveRC02Pawn(game,"0,0","3,0",board),null);
  assert.equal(rc.moveRC02Pawn(game,"0,0","0,0",board),null);
- move("1,0");
- assert.equal(game.pawn.number,6);assert.equal(game.tiles.length,0);
+ const first=move("1,0");
+ assert.equal(first.deposited.number,1);
+ assert.equal(first.deposited.cellKey,"1,0");
+ assert.equal(game.pawn.number,2);
+ assert.equal(rc.rc02TileAt(game,"1,0").number,1);
+ assert.deepEqual(forms(),[2,3,4,5]);
+ assert.equal(rc.moveRC02Pawn(game,"1,0","0,0",board),null);
  move("2,0");
- assert.equal(game.pawn.number,5);
- assert.equal(rc.rc02TileAt(game,"1,0").number,6);
- assert.deepEqual(forms(),[1,2,3,4,5]);
+ assert.equal(game.pawn.number,3);
+ assert.equal(rc.rc02TileAt(game,"1,0").number,1);
+ assert.equal(rc.rc02TileAt(game,"2,0").number,2);
  const pick=move("1,0");
- assert.equal(pick.deposited.number,5);
- assert.equal(pick.recovered.number,6);
- assert.equal(game.pawn.number,6);
+ assert.equal(pick.deposited,null);
+ assert.equal(pick.recovered.number,1);
+ assert.equal(game.pawn.number,1);
  assert.equal(rc.rc02TileAt(game,"1,0"),undefined);
- assert.equal(rc.rc02TileAt(game,"2,0").number,5);
- assert.deepEqual(forms(),[1,2,3,4,6]);
- move("0,0");assert.equal(game.pawn.number,4);
- assert.equal(rc.rc02TileAt(game,"1,0").number,6);
- assert.equal(rc.rc02TileAt(game,"0,0"),undefined);
- move("1,0");assert.equal(game.pawn.number,6);
- assert.deepEqual(forms(),[1,2,3,4,6]);
+ assert.equal(rc.rc02TileAt(game,"2,0").number,2);
+ assert.deepEqual(forms(),[1,3,4,5]);
+ move("1,-1");
+ assert.equal(game.pawn.number,3,"Skip a form held by a tile");
+ assert.equal(rc.rc02TileAt(game,"1,-1").number,1);
  assert.equal(rc.rc02TileAt(game,"1,0"),undefined);
+ // Highest form recovered while earlier forms are still held: cycle to first remaining.
+ const cycle={...rc.initialRC02Game(),pawn:{...rc.initialRC02Game().pawn,
+  cellKey:"1,0",number:5},moves:1};
+ assert.equal(rc.moveRC02Pawn(cycle,"1,0","2,0",board).pawn.number,1);
  game=rc.initialRC02Game();
- for(const key of ["1,0","2,0","2,-1","1,-1","0,-1","-1,0"])move(key);
- assert.deepEqual(forms(),[1]);assert.equal(game.tiles.length,5);
- assert.equal(rc.moveRC02Pawn(game,"-1,0","-2,0",board),null,
-  "Never lose the last manifestation on an empty destination");
- assert.equal(rc.moveRC02Pawn(game,"-1,0","0,0",board),null);
- move("0,-1");assert.equal(game.pawn.number,2);
- assert.deepEqual(forms(),[2]);assert.equal(game.tiles.length,5);
- assert.equal(rc.rc02TileAt(game,"-1,0").number,1);
- // The predecessor is determined by the sorted table, not by acquisition time.
- // Explore reachable states with deterministic moves, including recovery and holes.
+ for(const key of ["1,0","2,0","2,-1","1,-1","0,-1"])move(key);
+ assert.deepEqual(forms(),[]);
+ assert.equal(game.tiles.length,5);
+ assert.equal(game.pawn.number,0);
+ assert.equal(rc.rc02TileAt(game,"0,-1").number,5);
+ assert.equal(rc.moveRC02Pawn(game,"0,-1","-1,0",board),null);
+ assert.equal(rc.moveRC02Pawn(game,"0,-1","1,-1",board),null,
+  "An exhausted Polytron cannot even recover an adjacent tile");
+ assert.equal(rc.moveRC02Pawn(game,"0,-1","0,0",board),null);
+ // Explore bounded reachable states with deterministic moves, recovery and holes.
  const identity=g=>JSON.stringify([g.pawn.cellKey,g.pawn.number,
   g.pawn.manifestations.map(m=>m.number),g.tiles.map(t=>[t.cellKey,t.number])
    .sort((a,b)=>a[0].localeCompare(b[0]))]);
@@ -88,15 +95,26 @@ try{
    const source=board.cells.find(c=>c.key===g.pawn.cellKey);
    for(const c of board.cells){
     const a=rc.assessRC02Move(g,source.key,c.key,board);
-    if(old.rcRing(source.q-c.q,source.r-c.r)!==1)assert(!a.allowed);
+    if(old.rcRing(source.q-c.q,source.r-c.r)!==1||c.nucleus||!g.pawn.manifestations.length)assert(!a.allowed);
     if(!a.allowed)continue;
     checked++;
     assert(rc.validateRC02Game(a.next,board));
     assert.equal(a.next.pawn.seal,g.pawn.seal);
-    if(a.recovered)assert.equal(a.next.pawn.number,a.recovered.number);
-    else if(source.nucleus)assert.equal(a.next.pawn.number,g.pawn.number);
-    else assert.equal(a.next.pawn.number,Math.max(...g.pawn.manifestations
-     .filter(m=>m.number<g.pawn.number).map(m=>m.number)));
+    if(a.recovered){
+     assert.equal(a.next.pawn.number,a.recovered.number);
+     assert.equal(a.deposited,null);
+     assert.equal(a.next.pawn.manifestations.length,g.pawn.manifestations.length+1);
+     assert.equal(rc.rc02TileAt(a.next,c.key),undefined);
+    }else{
+     assert.equal(a.deposited.cellKey,c.key);
+     assert.equal(a.deposited.number,g.pawn.number);
+     assert.equal(rc.rc02TileAt(a.next,c.key).number,g.pawn.number);
+     assert.equal(a.next.pawn.manifestations.length,g.pawn.manifestations.length-1);
+     const table=a.next.pawn.manifestations;
+     assert.equal(a.next.pawn.number,(table.find(m=>m.number>g.pawn.number)??table[0])?.number??0);
+    }
+    assert.deepEqual(rc.rc02TileAt(a.next,source.key),rc.rc02TileAt(g,source.key),
+     "Departure never modifies its tile");
     const id=identity(a.next);
     if(!seen.has(id)){seen.add(id);following.push(a.next);}
    }
@@ -112,8 +130,8 @@ try{
   ui.includes("Cell inspector")&&ui.includes("RC01ThreeInspector")&&
   ui.includes("Manifestation tile")&&ui.includes("Empty cell"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
-  scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&
+  scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&scene.includes("board.size*.88")&&scene.includes("makeExhaustedActor")&&
   scene.includes("onPointerCancel")&&scene.includes("assessRC02Move"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
-  "legal transitions; six manifestations conserved; radius-2 footprint, centre exception, recovery, adjacent-only input and RC01 physics.");
+  "legal transitions; five manifestations conserved; destination sowing, recovery without deposit, forbidden nucleus, exhaustion, adjacent-only input and RC01 physics.");
 }finally{await rm(dir,{recursive:true,force:true});}

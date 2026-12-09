@@ -49,3 +49,5 @@
  .rc02-bottom{left:auto;width:230px;right:8px}
  .rc02-table-strip{flex-wrap:wrap}
 }
+
+.rc02-inspect-toggle{min-height:44px;padding:8px 12px;border:1px solid #a6cbbd;border-radius:10px;background:#e6f4f0;color:#245c47;font-weight:800;font-size:12px}
