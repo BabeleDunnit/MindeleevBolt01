@@ -116,6 +116,14 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### RC02 v006 — fusione di manifestazioni identiche — 9 dicembre 2026
+
+**Decisione dell'autore:** sostituire il vincolo v005 con l'identità della manifestazione esplicita attuale: stesso numero polytronico **e** stessa palette (riga e colonna). L'attaccante avanza di un periodo mantenendo gruppo e palette; il difensore regredisce di un periodo mantenendo il gruppo e incrementa la palette nella enumerazione Chromatica, con wrap-around. Scambio di identità, divieto di coinvolgere il nucleo, set personali e tile sottostanti invariati.
+
+**Confine adottato:** al primo periodo il difensore mantiene il numero e cambia comunque palette. Questo rende la prima fusione accessibile senza nuove forme preassegnate. Esempio verificato dal test: #1 dal nucleo a (1,0), #2 dal nucleo a (0,1), entrambi forma 2 e palette iniziale; #1 attacca #2, ottiene forma 7, #2 rimane forma 2 con palette successiva. Le nuove forme entrano nei set senza duplicati. La stessa regola vale ai periodi superiori, dove il difensore regredisce effettivamente. Il setup opzionale fusion ora parte da due forme 3 identiche. Il test copre i cinque gruppi, periodi 1–3, rifiuto di numeri o palette differenti, wrap-around, apertura normale, identità e set. La raggiungibilità di tutte le forme e la qualità strategica restano da verificare.
+
+Commit [136c369](https://github.com/BabeleDunnit/MindeleevBolt01/commit/136c369af1d69764968c1e6b96d8d0c56750059d). Verificare CI e deploy.
+
 ### RC02 v005 — fusione per gruppi e periodi contigui — 9 dicembre 2026
 
 **Decisione dell'autore:** sostituire la somma/differenza dei numeri polytronici con una transizione verticale nella Tavola Periodica. La fusione è consentita soltanto fra manifestazioni esplicite attuali dello stesso gruppo e di periodi contigui. L'attaccante avanza di un periodo (+5), il difensore regredisce di un periodo (−5) e avanza di una palette nell'enumerazione Chromatica, con wrap-around. Scambio di identità, set delle manifestazioni, tile sottostanti e divieto del nucleo invariati.
