@@ -2,7 +2,7 @@
 
 **Documento canonico di continuità fra chat e sessioni di lavoro.**
 
-- **Ultima revisione:** 8 dicembre 2026.
+- **Ultima revisione:** 9 dicembre 2026.
 - **Posizione canonica:** `main/research/MINDELEEV_PROJECT_STATE.md`.
 - **Codice sperimentale corrente:** [`experiment/kaleidoscope-radius`](https://github.com/BabeleDunnit/MindeleevBolt01/tree/experiment/kaleidoscope-radius), **non** `main`.
 - **Funzione:** indice aggiornato di decisioni, implementazioni, verifiche e domande aperte. Non sostituisce le sessioni storiche, i test, il codice, né il [protocollo del Design Team](https://github.com/BabeleDunnit/MindeleevBolt01/blob/experiment/kaleidoscope-radius/research/DESIGN_TEAM_PROTOCOLLO.md).
@@ -115,6 +115,12 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 **Interfaccia:** pannello nella sidebar **«Economia energetica»** con selettore modelli, valore Q0, esito teorico contemporaneo dei tre modelli, storico saldo per ogni commissione presentata; lo header e le anteprime mostrano variazioni con segno e condizioni di liquidità. **Comportamento originario del 27 novembre, SUPERATO il 30 novembre:** cambiare modello azzerava plancia, Home, saldo e storico; ora il selettore conserva integralmente la situazione per confrontare la **stessa risposta** nei tre modelli, senza nuove richieste. Il Difficulty Analyzer **non cambia solver**, ma le sue cinque strategie e frontiere mostrano l'esito dell'economia selezionata: sono **previsioni euristiche non ricalibrate** al modello.
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
+
+### RC02 v002 — semina all'arrivo e riassorbimento — 9 dicembre 2026
+
+**Correzione approvata dall'autore, sostituisce le regole v001:** un Polytrone al nucleo con cinque manifestazioni (1–5, primo periodo, forma corrente 1/tetraedro). Verso cella vuota deposita la propria forma **nella destinazione**, si sovrappone al tile, perde la forma dalla Mindeleev Table e assume la successiva disponibile in ordine crescente. Verso una cella con tile, lo riassorbe e assume la sua forma, senza depositarne un altro. La partenza non altera mai il tile eventualmente sottostante. Non può rientrare nel nucleo. Dopo il deposito dell'ultima forma, la tavola è vuota e ogni mossa è vietata; l'identità resta visibile con un marcatore neutro (0 è un sentinel interno, non una forma polytronica). Per il caso di recupero della forma più alta con altre forme inferiori ancora disponibili, la v002 assume la prima forma rimasta in ordine ciclico: scelta implementativa da confermare nel playtest.
+
+Invariante: cinque manifestazioni distinte fra tavola e tile, con sovrapposizione ammessa. Tile ingranditi da .56 a .88 del raggio della cella, fondino cromatico esagonale, numero visibile; inspector distinto per il Polytrone e il tile sottostante. Nessuna ENERGY. Codice e test in [commit b54ec07](https://github.com/BabeleDunnit/MindeleevBolt01/commit/b54ec07ca74475e51dcf269c5d303e70de01cedd). Pubblicazione subordinata al [workflow RC02](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/48297123855).
 
 ### RC02 — traccia delle manifestazioni, ispirazione Mancala — 8 dicembre 2026
 
