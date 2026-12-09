@@ -116,6 +116,10 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### RC02 v010 — etichette simmetriche nel riepilogo — 9 dicembre 2026
+
+Il riepilogo della cella mostra `Polytron: #<uniqueId> - <uniqueName>, N: <numero polytronico attuale>` e, su una riga separata, `Tile: N: <numero polytronico del tile>`, omettendo ciascun occupante assente. Nessuna altra modifica. Commit [cfef3d5](https://github.com/BabeleDunnit/MindeleevBolt01/commit/cfef3d500173e5a2928285ca208e27a1659d1060).
+
 ### RC02 v009 — riepilogo sintetico della cella — 9 dicembre 2026
 
 Il pannello della cella selezionata sotto la plancia mostra su righe indipendenti, soltanto se presenti, `<nome univoco Polytrone>: #<Seal> - N: <numero polytronico attuale>` e `Tile: N: <numero polytronico del tile>`. Per una cella senza occupanti resta la dicitura Empty cell. Il nome proviene dal repertorio canonico delle identità tramite pawnName; l'ID non è il numero della manifestazione. Nessuna modifica alle regole o all'inspector esteso. Il testo può andare a capo su viewport stretti senza comprimere il pulsante Info.
