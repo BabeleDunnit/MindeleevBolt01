@@ -1,16 +1,18 @@
 import {makeRCBoard,rcRing,rcRingCells,rcAxial,rcKey,rcCellCoordinates,type RCBoard}
  from "@/polytron/rc01Board";
 import {RC01_SEAL_COUNT,type RCPawn,type RCManifestation} from "@/polytron/rc01Game";
+import {LATIN_SOURCES,GREEK_DESTINATIONS,gradientPair} from "@/polytron/gradientPalettes";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=3;
+export const RC02_VERSION=4;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
 export type RC02Assessment={
  allowed:boolean;reason:string;next:RC02Game|null;
- deposited:RC02Tile|null;recovered:RC02Tile|null
+ deposited:RC02Tile|null;recovered:RC02Tile|null;
+ fusion?:{attacker:RCPawn;defender:RCPawn}
 };
 
 /** Reuse the RC01 stage and its exact width, nucleus and outer extent.
@@ -32,6 +34,19 @@ const manifestation=(p:RCManifestation):RCManifestation=>
  ({number:p.number,row:p.row,col:p.col});
 const same=(a:RCManifestation,b:RCManifestation)=>
  a.number===b.number&&a.row===b.row&&a.col===b.col;
+const compare=(a:RCManifestation,b:RCManifestation)=>a.number-b.number||a.row-b.row||a.col-b.col;
+export const rc02ManifestationKey=(m:RCManifestation)=>[m.number,m.row,m.col].join(":");
+const addManifestation=(table:readonly RCManifestation[],m:RCManifestation)=>
+ (table.some(x=>same(x,m))?[...table]:[...table,manifestation(m)]).sort(compare);
+const validManifestation=(m:RCManifestation)=>Number.isSafeInteger(m.number)&&m.number>=1&&
+ Number.isInteger(m.row)&&m.row>=0&&m.row<LATIN_SOURCES.length&&
+ Number.isInteger(m.col)&&m.col>=0&&m.col<GREEK_DESTINATIONS.length;
+/** Same row-major enumeration as ALL_GRADIENTS: destination first, then source. */
+export function rc02NextPalette(m:RCManifestation){
+ const cols=GREEK_DESTINATIONS.length;
+ const next=(m.row*cols+m.col+1)%(LATIN_SOURCES.length*cols);
+ return {row:Math.floor(next/cols),col:next%cols};
+}
 function newPawn(seal:number):RCPawn{
  const table=RC02_INITIAL_NUMBERS.map(number=>({number,row:2,col:4}));
  return {seal,cellKey:RC02_CENTER,...table[0],manifestations:table};
@@ -42,8 +57,8 @@ export function initialRC02Game():RC02Game{
 }
 export const rc02TileAt=(game:RC02Game,key:string)=>game.tiles.find(t=>t.cellKey===key);
 export const rc02PawnAt=(game:RC02Game,key:string)=>game.pawns.find(p=>p.cellKey===key);
-/** A manifestation is an individual transferable token. Identical tokens may
- * coexist in a personal table after harvesting a neutral tile; do not deduplicate. */
+/** Personal tables are SETS of (number,row,col), never multisets.
+ * Fusion creates discoveries; harvesting an existing entry does not add a copy. */
 export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  const keys=new Set(board.cells.map(c=>c.key));
  if(!game.pawns.length||game.pawns.length>Math.min(keys.size,RC01_SEAL_COUNT)||
@@ -55,21 +70,18 @@ export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  const ordered=[...game.pawns].sort((a,b)=>a.seal-b.seal);
  if(ordered.some((p,i)=>p.seal!==i+1||!keys.has(p.cellKey)||
   !p.manifestations.length||!p.manifestations.some(m=>same(m,p))||
-  p.manifestations.some((m,j)=>j>0&&p.manifestations[j-1].number>m.number)))
+  p.manifestations.some((m,j)=>!validManifestation(m)||(j>0&&compare(p.manifestations[j-1],m)>=0))))
   return false;
  const ready=ordered[ordered.length-1];
  if(ready.cellKey!==RC02_CENTER||ready.number!==1||ready.manifestations.length!==5||
   ready.manifestations.some((m,i)=>m.number!==i+1||m.row!==2||m.col!==4))
   return false;
- const all=[...game.pawns.flatMap(p=>p.manifestations),...game.tiles];
- return all.length===5*game.pawns.length&&all.every(m=>
-  Number.isInteger(m.number)&&m.number>=1&&m.number<=5&&m.row===2&&m.col===4)&&
-  RC02_INITIAL_NUMBERS.every(n=>all.filter(m=>m.number===n).length===game.pawns.length);
+ return game.tiles.every(validManifestation);
 }
-/** Only the selected living identity moves. On a free destination sow ONE
- * current token, on a tiled destination harvest ONE neutral token.
- * The last token may not be sown. Living pieces block destinations; no captures.
- * The next permanent identity is supplied at the nucleus on completed departure. */
+/** Empty/tiled destinations retain sowing/harvesting. Living destinations
+ * take priority: identities exchange cells and discover sum / absolute
+ * difference forms. Both previous entries remain in their personal sets.
+ * The nucleus is excluded from both sides of fusion so it stays a source. */
 export function assessRC02Move(game:RC02Game,source:string,target:string,board:RCBoard):RC02Assessment{
  const reject=(reason:string):RC02Assessment=>
   ({allowed:false,reason,next:null,deposited:null,recovered:null});
@@ -79,16 +91,29 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   return reject("Choose one adjacent cell.");
  if(!validateRC02Game(game,board))return reject("Invalid manifestation state.");
  if(to.nucleus)return reject("The nucleus cannot be entered.");
- if(rc02PawnAt(game,target))return reject("Another Polytron occupies this cell.");
+ const defender=rc02PawnAt(game,target);
+ if(defender){
+  if(from.nucleus)return reject("Move out of the nucleus before a fusion.");
+  const sum=p.number+defender.number;
+  if(!Number.isSafeInteger(sum))return reject("Polytronic number exceeds the safe integer range.");
+  const a={number:sum,row:p.row,col:p.col};
+  const d={number:Math.max(1,Math.abs(p.number-defender.number)),...rc02NextPalette(defender)};
+  const attacker:RCPawn={...p,...a,cellKey:target,manifestations:addManifestation(p.manifestations,a)};
+  const defended:RCPawn={...defender,...d,cellKey:source,manifestations:addManifestation(defender.manifestations,d)};
+  const next:RC02Game={...game,pawns:game.pawns.map(q=>q.seal===p.seal?attacker:q.seal===defender.seal?defended:q),
+   moves:game.moves+1,lastAction:"Fusion · #"+p.seal+": "+p.number+" + "+defender.number+" = "+a.number+
+    " · #"+defender.seal+": "+d.number+" · "+gradientPair(d.row,d.col).name};
+  if(!validateRC02Game(next,board))return reject("Invalid fusion state.");
+  return {allowed:true,reason:next.lastAction,next,deposited:null,recovered:null,fusion:{attacker,defender:defended}};
+ }
  const recovered=rc02TileAt(game,target)??null;
  if(!recovered&&p.manifestations.length===1)
   return reject("Last manifestation: recover a tile instead.");
  const deposited=recovered?null:{...manifestation(p),cellKey:target};
- const table=[...p.manifestations];
+ let table=[...p.manifestations];
  const index=table.findIndex(m=>same(m,p));
  if(deposited)table.splice(index,1);
- if(recovered)table.push(manifestation(recovered));
- table.sort((a,b)=>a.number-b.number);
+ if(recovered)table=addManifestation(table,recovered);
  const current=recovered?manifestation(recovered):table[index]??table[0];
  const tiles=game.tiles.filter(t=>t.cellKey!==target);
  if(deposited)tiles.push(deposited);
@@ -103,10 +128,10 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   pawns,tiles,moves:game.moves+1,
   lastAction:"Polytron #"+p.seal+" · "+
    (deposited?"Deposit "+deposited.number+" · ":"")+
-   (recovered?"Recover "+recovered.number+" · ":"")+
+   (recovered?"Recover "+recovered.number+(p.manifestations.some(m=>same(m,recovered))?" (already held)":"")+" · ":"")+
    "Form "+current.number+" at "+rcCellCoordinates(to)
  };
- if(!validateRC02Game(next,board))return reject("Move would violate manifestation conservation.");
+ if(!validateRC02Game(next,board))return reject("Invalid manifestation state after move.");
  return {allowed:true,reason:next.lastAction,next,deposited,recovered};
 }
 export function moveRC02Pawn(game:RC02Game,source:string,target:string,board:RCBoard){

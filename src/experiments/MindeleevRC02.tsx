@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {rcCellCoordinates} from "@/polytron/rc01Board";
 import {pawnDNA,pawnIdentity,pawnPalette,type RCManifestation,type RCPawn} from "@/polytron/rc01Game";
-import {gradientCss} from "@/polytron/gradientPalettes";
+import {gradientCss,gradientPair} from "@/polytron/gradientPalettes";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
-import {makeRC02Board,initialRC02Game,moveRC02Pawn,rc02TileAt,rc02PawnAt,assessRC02Move,RC02_VERSION,RC02_CENTER} from "@/polytron/rc02Game";
+import {makeRC02Board,initialRC02Game,moveRC02Pawn,rc02TileAt,rc02PawnAt,rc02ManifestationKey,assessRC02Move,RC02_VERSION,RC02_CENTER} from "@/polytron/rc02Game";
 import RC02ThreeBoard from "@/experiments/RC02ThreeBoard";
 import RC01ThreeInspector from "@/experiments/RC01ThreeInspector";
 import type {RCViewMode} from "@/experiments/rc01Camera";
@@ -107,9 +107,13 @@ export default function MindeleevRC02(){
       select(activePawn.cellKey);setSheet(true);
      }}><small>MINDELEEV TABLE</small><strong>{pawnIdentity(activePawn)}</strong></button>
      <div className="rc02-manifestation-strip">
-      {activePawn.manifestations.map((m,i)=><span key={i}
-       className={i===currentIndex?"current":""}
-       aria-label={"Form "+m.number+(i===currentIndex?" · current":"")}>{m.number}</span>)}
+      {activePawn.manifestations.map((m,i)=>{
+       const palette=gradientPair(m.row,m.col);
+       return <span key={rc02ManifestationKey(m)} className={i===currentIndex?"current":""}
+        style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}
+        title={palette.name} aria-label={"Form "+m.number+" · "+palette.name+(i===currentIndex?" · current":"")}>
+        <b>{m.number}</b></span>;
+      })}
      </div>
      <div className="rc02-tile-count"><small>PAWNS / TILES</small><strong>{game.pawns.length} / {game.tiles.length}</strong></div>
     </div>
@@ -128,14 +132,14 @@ export default function MindeleevRC02(){
      <div><dt>Cell (ring, idxInRing)</dt><dd>{rcCellCoordinates(cell)}</dd></div>
      <div><dt>Occupancy</dt><dd>{pawnSelected?(tile?"Polytron + deposited tile":"Living Polytron"):tile?"Deposited tile":"Empty"}</dd></div>
      {model&&<>
-      <div><dt>Polytronic Number</dt><dd>{model.number}{pawnSelected&&lens&&lens.number!==activePawn.number?" · available":""}</dd></div>
+      <div><dt>Polytronic Number</dt><dd>{model.number}{pawnSelected&&lens&&rc02ManifestationKey(lens)!==rc02ManifestationKey(activePawn)?" · available":""}</dd></div>
       <div><dt>Conway DNA</dt><dd>{pawnDNA(model)}</dd></div>
       <div><dt>Group / Period</dt><dd>{groupOf(model.number)} / {periodOf(model.number)}</dd></div>
       <div className="rc01-palette-detail"><dt>Palette</dt><dd>{pawnPalette(model).name}
        <span className="rc01-palette-continuous" style={{background:gradientCss(
         pawnPalette(model).primary.hex,pawnPalette(model).secondary.hex)}}/></dd></div>
      </>}
-     {pawnSelected&&<div><dt>Current manifestation</dt><dd>{activePawn.number}</dd></div>}
+     {pawnSelected&&<div><dt>Current manifestation</dt><dd>{activePawn.number} · {gradientPair(activePawn.row,activePawn.col).name}</dd></div>}
      {pawnSelected&&tile&&<>
       <div><dt>Tile beneath Polytron</dt><dd>{tile.number} · {pawnPalette({...activePawn,...tile}).name}</dd></div>
       <div><dt>Tile group / period</dt><dd>{groupOf(tile.number)} / {periodOf(tile.number)}</dd></div>
@@ -146,23 +150,27 @@ export default function MindeleevRC02(){
     </dl>
     {pawnSelected&&<section className="rc02-table-inspector">
      <h3>Personal Mindeleev Table · {activePawn.manifestations.length}</h3>
-     <p>These are the manifestations currently held by this Polytron, including copies of the same form recovered from neutral tiles.
+     <p>Each entry is a unique combination of Polytronic Number and palette. Different palettes of the same number remain separate.
       Select a form to inspect its geometry; the current form changes only through a move.</p>
      <div className="rc02-table-entries">
       {activePawn.manifestations.map((m,i)=>{
        const isCurrent=i===currentIndex;
        const preview=!inspectTile&&(inspectIndex===i||(inspectIndex===null&&isCurrent));
-       return <button type="button" key={i} aria-pressed={preview}
+       const palette=gradientPair(m.row,m.col);
+       return <button type="button" key={rc02ManifestationKey(m)} aria-pressed={preview}
+        aria-label={"Form "+m.number+" · "+palette.name+(isCurrent?" · current":"")}
         onClick={()=>{setInspectTile(false);setInspectIndex(isCurrent?null:i);}}>
-        <strong>{m.number}</strong><span>{pawnDNA({...activePawn,...m})}</span>
-        <small>{isCurrent?"Current":"Available"}</small>
+        <span className="rc02-manifestation-gradient" style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}>
+         <strong>{m.number}</strong><small>{isCurrent?"Current":pawnDNA({...activePawn,...m})}</small>
+        </span>
+        <span className="rc02-manifestation-palette">{palette.name}</span>
        </button>;
       })}
      </div>
     </section>}
-    {cell.nucleus&&<p className="rc02-rule-note">The next Polytron is ready here. A new identity appears after it leaves. The nucleus cannot be re-entered.</p>}
+    {cell.nucleus&&<p className="rc02-rule-note">The next Polytron is ready here. A new identity appears after it leaves. Fusion cannot involve the nucleus.</p>}
     {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Any Polytron can recover form {tile.number} from this neutral tile when the cell is free of living Polytrons.</p>}
-    {pawnSelected&&activePawn.manifestations.length===1&&<p className="rc02-rule-note">Last manifestation: this Polytron can only move onto an unoccupied cell with a tile to recover.</p>}
+    {pawnSelected&&activePawn.manifestations.length===1&&<p className="rc02-rule-note">Last manifestation: no sowing onto empty cells. Recovery and fusion remain possible.</p>}
    </section>
   </div>}
  </main>;

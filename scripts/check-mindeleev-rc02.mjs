@@ -28,84 +28,102 @@ try{
  let game=rc.initialRC02Game();
  const pawn=seal=>game.pawns.find(p=>p.seal===seal);
  const forms=seal=>pawn(seal).manifestations.map(x=>x.number);
- const count=()=>game.pawns.reduce((n,p)=>n+p.manifestations.length,0)+game.tiles.length;
  const move=(seal,key)=>{
   const source=pawn(seal).cellKey,before=JSON.stringify(game);
   const a=rc.assessRC02Move(game,source,key,board);
   assert(a.allowed,a.reason);
   assert.equal(JSON.stringify(game),before,"Preview must be pure");
-  const next=rc.moveRC02Pawn(game,source,key,board);
-  assert.deepEqual(next,a.next);
-  game=next;
-  assert(rc.validateRC02Game(game,board));
-  assert.equal(count(),5*game.pawns.length,"Every manifestation token is conserved");
-  return a;
+  assert.deepEqual(rc.moveRC02Pawn(game,source,key,board),a.next);
+  game=a.next;assert(rc.validateRC02Game(game,board));return a;
  };
- assert.equal(pawn(1).cellKey,"0,0");
- assert.equal(pawn(1).number,1);
- assert.deepEqual(forms(1),[1,2,3,4,5]);
+ assert.equal(pawn(1).number,1);assert.deepEqual(forms(1),[1,2,3,4,5]);
  assert.equal(game.tiles.length,0);
  assert.equal(rc.moveRC02Pawn(game,"0,0","2,0",board),null);
- const first=move(1,"1,0");
- assert.equal(first.deposited.number,1);
- assert.equal(first.deposited.cellKey,"1,0");
- assert.equal(pawn(1).number,2);
- assert.deepEqual(forms(1),[2,3,4,5]);
+ move(1,"1,0");assert.equal(pawn(1).number,2);
  assert.equal(pawn(2).cellKey,"0,0");
- assert.deepEqual(forms(2),[1,2,3,4,5]);
+ assert.equal(rc.moveRC02Pawn(game,"0,0","1,0",board),null,"No fusion from nucleus");
  assert.equal(rc.moveRC02Pawn(game,"1,0","0,0",board),null);
- assert.equal(rc.moveRC02Pawn(game,"0,0","1,0",board),null,"Living pawn blocks a tile");
  move(1,"2,0");
- assert.equal(pawn(1).number,3);
- // Polytron 2 harvests the neutral tile originally deposited by #1.
  const pick=move(2,"1,0");
- assert.equal(pick.deposited,null);assert.equal(pick.recovered.number,1);
- assert.equal(pawn(2).number,1);
- assert.deepEqual(forms(2),[1,1,2,3,4,5]);
+ assert.equal(pick.recovered.number,1);assert.equal(pick.deposited,null);
+ assert.deepEqual(forms(2),[1,2,3,4,5],"Harvesting duplicate removes tile but adds no set entry");
  assert.equal(rc.rc02TileAt(game,"1,0"),undefined);
  assert.equal(pawn(3).cellKey,"0,0");
- assert.deepEqual(forms(1),[3,4,5],"Harvesting another pawn's tile does not modify its table");
- // Duplicates are separate tokens; sow only one of them.
- move(2,"1,-1");
+ const before=game,attack=move(2,"2,0");
+ assert(attack.fusion);
+ assert.equal(pawn(2).cellKey,"2,0");assert.equal(pawn(1).cellKey,"1,0");
+ assert.equal(pawn(2).number,4);assert.equal(pawn(1).number,2);
+ assert.equal(pawn(2).col,4);assert.equal(pawn(1).col,5);
+ assert.deepEqual(game.tiles,before.tiles,"Fusion leaves underlying tiles unchanged");
+ assert.deepEqual(forms(1),[2,3,4,5]);
  assert.deepEqual(forms(2),[1,2,3,4,5]);
- assert.equal(pawn(2).number,1);
- assert.equal(rc.rc02TileAt(game,"1,-1").number,1);
- move(1,"2,-1");move(1,"1,0");
- assert.deepEqual(forms(1),[5]);
- assert.equal(rc.moveRC02Pawn(game,"1,0","0,1",board),null,"Cannot sow last manifestation");
- assert.equal(rc.moveRC02Pawn(game,"1,0","1,-1",board),null,"Cannot enter a living pawn's cell");
- // Even with a single form, harvest a free tile and acquire its manifestation.
+ // Same-number different-palette forms coexist, exact duplicates never do.
+ const m=(number,row=2,col=4)=>({number,row,col});
+ const ready=rc.initialRC02Game().pawns[0];
+ const fixture=(a,d,at=[a],dt=[d],tiles=[])=>({
+  pawns:[{...ready,...a,seal:1,cellKey:"1,0",manifestations:at},
+   {...ready,...d,seal:2,cellKey:"2,0",manifestations:dt},
+   {...ready,seal:3}],tiles,moves:2,lastAction:"test"
+ });
+ game=fixture(m(3),m(3,2,11),[m(3)],[m(1,3,0),m(3,2,11)]);
+ assert(rc.validateRC02Game(game,board));
+ assert.equal(rc.moveRC02Pawn(game,"1,0","1,-1",board),null,"Last form cannot be sown");
  move(1,"2,0");
- assert.deepEqual(forms(1),[2,5]);assert.equal(pawn(1).number,2);
- assert.equal(rc.rc02TileAt(game,"2,0"),undefined);
+ assert.equal(pawn(1).number,6);assert.deepEqual(forms(1),[3,6]);
+ assert.equal(pawn(2).number,1);assert.equal(pawn(2).row,3);assert.equal(pawn(2).col,0);
+ assert.equal(pawn(2).manifestations.length,2,"Existing identical fusion result not duplicated");
+ game=fixture(m(5),m(2,11,11),[m(5)],[m(2,11,11),m(3,0,1)]);
+ move(1,"2,0");assert.equal(pawn(1).number,7);
+ assert.deepEqual(pawn(2).manifestations,[m(2,11,11),m(3,0,0),m(3,0,1)]);
+ assert.equal(pawn(2).number,3);assert.equal(pawn(2).row,0);assert.equal(pawn(2).col,0);
+ assert.deepEqual(rc.rc02NextPalette(m(1,11,11)),{row:0,col:0});
+ game=fixture(m(1),m(2),[m(1)],[m(2)],[{...m(1,2,5),cellKey:"1,-1"}]);
+ move(1,"1,-1");assert.deepEqual(pawn(1).manifestations,[m(1),m(1,2,5)]);
+ assert.equal(pawn(1).col,5);
+ move(1,"0,-1");assert.deepEqual(pawn(1).manifestations,[m(1)]);
+ assert.equal(pawn(1).col,4);
+ const invalid=fixture(m(1),m(2),[m(1),m(1)],[m(2)]);
+ assert(!rc.validateRC02Game(invalid,board));
  // Bounded exhaustive search of all legal moves for ALL living identities.
- const identity=g=>JSON.stringify([g.pawns.map(p=>[p.seal,p.cellKey,p.number,p.manifestations.map(m=>m.number)]),
-  g.tiles.map(t=>[t.cellKey,t.number]).sort((a,b)=>a[0].localeCompare(b[0]))]);
- let frontier=[rc.initialRC02Game()],seen=new Set(frontier.map(identity)),checked=0;
+ const identity=g=>JSON.stringify([g.pawns.map(p=>[p.seal,p.cellKey,p.number,p.row,p.col,p.manifestations]),
+  g.tiles.slice().sort((a,b)=>a.cellKey.localeCompare(b.cellKey))]);
+ let frontier=[rc.initialRC02Game()],seen=new Set(frontier.map(identity)),checked=0,fusions=0;
  for(let depth=0;depth<4;depth++){
   const following=[];
   for(const g of frontier)for(const p of g.pawns){
    const source=board.cells.find(c=>c.key===p.cellKey);
    for(const c of board.cells){
+    const d=rc.rc02PawnAt(g,c.key),tile=rc.rc02TileAt(g,c.key);
     const a=rc.assessRC02Move(g,source.key,c.key,board);
-    if(old.rcRing(source.q-c.q,source.r-c.r)!==1||c.nucleus||rc.rc02PawnAt(g,c.key)||
-     (!rc.rc02TileAt(g,c.key)&&p.manifestations.length===1))assert(!a.allowed);
+    if(old.rcRing(source.q-c.q,source.r-c.r)!==1||c.nucleus||(source.nucleus&&d)||
+     (!d&&!tile&&p.manifestations.length===1))assert(!a.allowed);
     if(!a.allowed)continue;
     checked++;
     assert(rc.validateRC02Game(a.next,board));
     const moved=a.next.pawns.find(q=>q.seal===p.seal);
     assert.equal(moved.cellKey,c.key);
-    if(a.recovered){
+    if(a.fusion){
+     fusions++;assert(d);
+     const defended=a.next.pawns.find(q=>q.seal===d.seal);
+     assert.equal(defended.cellKey,source.key);
+     assert.equal(moved.number,p.number+d.number);
+     assert.equal(defended.number,Math.max(1,Math.abs(p.number-d.number)));
+     assert.deepEqual({row:defended.row,col:defended.col},rc.rc02NextPalette(d));
+     assert.deepEqual(a.next.tiles,g.tiles);
+     assert.equal(moved.row,p.row);assert.equal(moved.col,p.col);
+     for(const m of p.manifestations)assert(moved.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(m)));
+     for(const m of d.manifestations)assert(defended.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(m)));
+    }else if(a.recovered){
      assert.equal(moved.number,a.recovered.number);assert.equal(a.deposited,null);
-     assert.equal(moved.manifestations.length,p.manifestations.length+1);
+     const already=p.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(a.recovered));
+     assert.equal(moved.manifestations.length,p.manifestations.length+(already?0:1));
      assert.equal(rc.rc02TileAt(a.next,c.key),undefined);
     }else{
      assert.equal(a.deposited.cellKey,c.key);assert.equal(a.deposited.number,p.number);
-     assert.equal(rc.rc02TileAt(a.next,c.key).number,p.number);
      assert.equal(moved.manifestations.length,p.manifestations.length-1);
      assert(moved.manifestations.length>=1);
     }
-    for(const q of g.pawns)if(q.seal!==p.seal)
+    for(const q of g.pawns)if(q.seal!==p.seal&&(!a.fusion||q.seal!==d.seal))
      assert.deepEqual(a.next.pawns.find(x=>x.seal===q.seal),q);
     assert.equal(a.next.pawns.length,g.pawns.length+(source.nucleus?1:0));
     if(source.nucleus)assert.equal(rc.rc02PawnAt(a.next,"0,0").seal,g.pawns.length+1);
@@ -115,6 +133,8 @@ try{
   }
   frontier=following;
  }
+ assert(fusions>0);
+ console.log("Fusion transitions verified:",fusions);
  const app=await readFile("src/App.tsx","utf8");
  const ui=await readFile("src/experiments/MindeleevRC02.tsx","utf8");
  const scene=await readFile("src/experiments/RC02ThreeBoard.tsx","utf8");
@@ -122,10 +142,10 @@ try{
   app.includes('"mindeleev-rc02") return <MindeleevRC02 />'));
  assert(ui.includes("RELEASE CANDIDATE 02")&&ui.includes("Personal Mindeleev Table")&&
   ui.includes("Cell inspector")&&ui.includes("RC01ThreeInspector")&&
-  ui.includes("Manifestation tile")&&ui.includes("Empty cell"));
+  ui.includes("Manifestation tile")&&ui.includes("Empty cell")&&ui.includes("rc02-manifestation-gradient"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
   scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&scene.includes("board.size*.72")&&scene.includes("actors=new Map")&&
-  scene.includes("onPointerCancel")&&scene.includes("assessRC02Move"));
+  scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&scene.includes("swapRef"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
-  "legal transitions; neutral token conservation, permanent identities, source replenishment, last-token protection, independent tables and RC01 physics.");
+  "legal transitions; unique palette-aware sets, neutral harvesting, fusion sum/difference and swaps, source replenishment and last-form protection.");
 }finally{await rm(dir,{recursive:true,force:true});}
