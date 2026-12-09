@@ -95,3 +95,8 @@
 .rc02-table-entries button[aria-pressed=true]{padding:5px}
 .rc02-table-entries button:focus-visible{outline:2px solid #357e63;outline-offset:2px}
 @media(max-height:520px){.rc02-page .rc02-preview-dock .rc01-three-inspector{height:90px}}
+
+/* Each present occupant gets its own line; names may wrap on narrow screens. */
+.rc02-cell-summary{flex:1;min-width:0}
+.rc02-cell-summary strong{line-height:1.35;overflow-wrap:anywhere}
+.rc02-selected button{flex-shrink:0}

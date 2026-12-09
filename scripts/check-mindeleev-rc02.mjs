@@ -190,6 +190,9 @@ try{
   ui.includes('onPointerLeave=')&&ui.includes('onFocus=')&&ui.includes('onBlur=')&&
   ui.includes('const transientIndex=hoverIndex??focusIndex')&&
   ui.includes('Preview never changes the game')&&ui.includes('rc02-preview-dock'));
+ assert(ui.includes('{selectedPawn&&<strong>{pawnName(selectedPawn)}: #{selectedPawn.seal} - N: {selectedPawn.number}</strong>}')&&
+  ui.includes('{tile&&<strong>Tile: N: {tile.number}</strong>}')&&
+  ui.includes('{!selectedPawn&&!tile&&<strong>Empty cell</strong>}'));
  const css=await readFile("src/experiments/MindeleevRC02.css","utf8");
  assert(css.includes("position:sticky;top:0")&&css.includes("min-height:62px"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&

@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {rcCellCoordinates} from "@/polytron/rc01Board";
-import {pawnDNA,pawnIdentity,type RCManifestation,type RCPawn} from "@/polytron/rc01Game";
+import {pawnDNA,pawnIdentity,pawnName,type RCManifestation,type RCPawn} from "@/polytron/rc01Game";
 import {gradientCss,gradientPair} from "@/polytron/gradientPalettes";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {makeRC02Board,initialRC02Game,moveRC02Pawn,rc02TileAt,rc02PawnAt,rc02ManifestationKey,assessRC02Move,RC02_VERSION,RC02_CENTER} from "@/polytron/rc02Game";
@@ -84,8 +84,7 @@ export default function MindeleevRC02(){
  const closeInspector=()=>{showCurrent();setSheet(false);};
  const move=assessRC02Move(game,activePawn.cellKey,selected,board);
  const currentIndex=activePawn.manifestations.findIndex(m=>m.number===activePawn.number&&m.row===activePawn.row&&m.col===activePawn.col);
- const cellLabel=selectedPawn?"Polytron #"+selectedPawn.seal+" · form "+selectedPawn.number+(tile?" · tile "+tile.number:""):
-  tile?"Tile · form "+tile.number:cell.nucleus?"Nucleus":"Empty cell";
+
  const setView=(next:RCViewMode)=>{
   setMode(next);setCommand(old=>({id:old.id+1,mode:next,key:selected}));
  };
@@ -120,7 +119,12 @@ export default function MindeleevRC02(){
    </div>
    <div className="rc02-bottom">
     <div className="rc02-selected">
-     <div><small>CELL {rcCellCoordinates(cell)}</small><strong>{cellLabel}</strong></div>
+     <div className="rc02-cell-summary">
+      <small>CELL {rcCellCoordinates(cell)}</small>
+      {selectedPawn&&<strong>{pawnName(selectedPawn)}: #{selectedPawn.seal} - N: {selectedPawn.number}</strong>}
+      {tile&&<strong>Tile: N: {tile.number}</strong>}
+      {!selectedPawn&&!tile&&<strong>Empty cell</strong>}
+     </div>
      <button type="button" disabled={busy} onClick={()=>{setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);setInspectTile(false);setSheet(true);}}>
       Info
      </button>
