@@ -6,7 +6,7 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=6;
+export const RC02_VERSION=7;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
@@ -30,6 +30,16 @@ export function makeRC02Board(width:number,height:number):RCBoard{
     x:center.x+offset.x,y:center.y+offset.y};
   })).flat();
  return {...original,size,cells};
+}
+/** Radial tile orientation in the RC01 world frame (north = zero).
+ * Clockwise rotation of the cell by 60 degrees rotates the tile by
+ * -PI/3, exactly the convention of the artistic C6 generator.
+ * The two radius-2 orbits have a 30-degree relative phase.
+ */
+export function rc02TileAngle(cell:{q:number;r:number}):number{
+ if(cell.q===0&&cell.r===0)return 0;
+ const p=rcAxial(cell.q,cell.r,1);
+ return Math.atan2(-p.x,-p.y);
 }
 const manifestation=(p:RCManifestation):RCManifestation=>
  ({number:p.number,row:p.row,col:p.col});

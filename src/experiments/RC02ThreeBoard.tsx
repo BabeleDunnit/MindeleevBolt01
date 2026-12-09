@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,WheelEvent as ReactWheelEvent} from "react";
 import * as THREE from "three";
 import {rcCellAt,rcCellCoordinates,type RCBoard,type RCCell,type RCPoint} from "@/polytron/rc01Board";
-import {assessRC02Move,rc02PawnAt,type RC02Game} from "@/polytron/rc02Game";
+import {assessRC02Move,rc02PawnAt,rc02TileAngle,type RC02Game} from "@/polytron/rc02Game";
 import {makeRC3DPolytron,rcScreenWorld,rcVisualPawnRadius,rcVisualPawnHeight,RC_TILE_SURFACE_Z} from "@/experiments/rc01ThreeScene";
 import {RC01RapierFlight,RC_RAPIER_FIXED_STEP} from "@/experiments/rc01RapierFlight";
 import {createRC01CameraRig,type RCViewMode} from "@/experiments/rc01Camera";
@@ -82,6 +82,10 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
  const hitCell=(point:RCPoint):RCCell|null=>{
   const g=ground(point);return g?rcCellAt(board,g.x,g.y):null;
  };
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const idleTilt=8*Math.PI/180;
+ const idleRate=.32;
+ let idleAngle=0;
  const actors=new Map<number,{model:Actor;label:ReturnType<typeof numberSprite>;signature:string;cellKey:string}>();
  let lastGame:RC02Game|null=null;
  const tileBaseGeo=new THREE.CircleGeometry(board.size*.86,6);
@@ -101,9 +105,12 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
    let a=actors.get(p.seal);
    if(!a||a.signature!==signature){
     const rotation=a?.model.root.quaternion.clone();
+    const spinRotation=a?.model.spin.quaternion.clone();
     if(a){scene.remove(a.model.root,a.label.sprite);a.model.dispose();a.label.dispose();}
     const model=makeRC3DPolytron(p,rcVisualPawnRadius(board));
     if(rotation)model.root.quaternion.copy(rotation);
+    if(spinRotation)model.spin.quaternion.copy(spinRotation);
+    else model.spin.rotation.set(idleTilt,0,idleAngle,'ZYX');
     const label=numberSprite(p.seal,board.size,true);
     label.sprite.renderOrder=26;scene.add(model.root,label.sprite);
     a={model,label,signature,cellKey:p.cellKey};actors.set(p.seal,a);
@@ -124,6 +131,9 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
    const model=makeRC3DPolytron(tilePawn,board.size*.72);
    const cell=byKey.get(t.cellKey)!;
    model.root.scale.z=.06;
+   // Stationary, flat tile: its orientation follows the cell, never the
+   // living actor's random/physical pose or idle rotation.
+   model.root.rotation.z=rc02TileAngle(cell);
    model.root.position.copy(rcScreenWorld(board,cell,RC_TILE_SURFACE_Z+3));
    const base=new THREE.Mesh(tileBaseGeo,new THREE.MeshBasicMaterial({
     color:new THREE.Color(pawnPalette(tilePawn).primary.hex).lerp(new THREE.Color("#e6ebe7"),.53)
@@ -146,6 +156,12 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
   return key;
  }
  return {view,renderer,scene,ground,hitCell,hitPawn,sync,
+  idle:(dt:number)=>{
+   if(!reducedMotion)idleAngle=(idleAngle+idleRate*dt)%(2*Math.PI);
+   // Rotate only the visual child; root pose remains owned by Rapier and
+   // the swap animation. Tiles are not in the actors collection.
+   for(const a of actors.values())a.model.spin.rotation.set(idleTilt,0,idleAngle,'ZYX');
+  },
   actor:(seal:number)=>actors.get(seal)?.model,
   pose:(pose:{seal:number;position:{x:number;y:number;z:number};rotation:{x:number;y:number;z:number;w:number}})=>{
    const a=actors.get(pose.seal);if(!a)return;
@@ -208,7 +224,7 @@ export default function RC02ThreeBoard(props:Props){
    raf=requestAnimationFrame(tick);
    const dt=last?Math.min(.045,(now-last)/1000):0;last=now;
    world.view.step(dt);
-   if(!busy.current)world.sync(latest.current.game);
+   if(!busy.current){world.sync(latest.current.game);world.idle(dt);}
    world.selected(latest.current.selected);
    const swap=swapRef.current;
    if(swap){

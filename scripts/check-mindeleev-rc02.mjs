@@ -25,6 +25,17 @@ try{
   assert(board.cells.every(c=>c.x-board.size>=-1&&c.x+board.size<=w+1));
  }
  const board=rc.makeRC02Board(390,700);
+ // C6 equivariance: a 60-degree clockwise cell rotation must rotate a
+ // flattened tile by exactly -60 degrees, for both outer-ring orbits.
+ const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ for(const c of board.cells.filter(c=>!c.nucleus)){
+  const rotated={q:-c.r,r:c.q+c.r};
+  const delta=wrapAngle(rc.rc02TileAngle(rotated)-rc.rc02TileAngle(c)+Math.PI/3);
+  assert(Math.abs(delta)<1e-10,"Tile orientation must be C6 equivariant");
+ }
+ assert.equal(rc.rc02TileAngle({q:0,r:0}),0);
+ assert(Math.abs(rc.rc02TileAngle({q:2,r:0}))<1e-10);
+ assert(Math.abs(rc.rc02TileAngle({q:1,r:1})+Math.PI/6)<1e-10);
  let game=rc.initialRC02Game();
  const pawn=seal=>game.pawns.find(p=>p.seal===seal);
  const forms=seal=>pawn(seal).manifestations.map(x=>x.number);
@@ -174,7 +185,8 @@ try{
   ui.includes("Manifestation tile")&&ui.includes("Empty cell")&&ui.includes("rc02-manifestation-gradient"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
   scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&scene.includes("board.size*.72")&&scene.includes("actors=new Map")&&
-  scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&scene.includes("swapRef"));
+  scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&scene.includes("swapRef")&&scene.includes("model.root.rotation.z=rc02TileAngle(cell)")&&
+  scene.includes("world.idle(dt)")&&scene.includes("a.model.spin.rotation.set")&&scene.includes("prefers-reduced-motion"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
   "legal transitions; unique palette-aware sets, neutral harvesting, identical-manifestation fusion, period floor, opening progression and swaps, source replenishment and last-form protection.");
 }finally{await rm(dir,{recursive:true,force:true});}
