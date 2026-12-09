@@ -6,7 +6,7 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=9;
+export const RC02_VERSION=10;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};

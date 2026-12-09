@@ -121,7 +121,7 @@ export default function MindeleevRC02(){
     <div className="rc02-selected">
      <div className="rc02-cell-summary">
       <small>CELL {rcCellCoordinates(cell)}</small>
-      {selectedPawn&&<strong>{pawnName(selectedPawn)}: #{selectedPawn.seal} - N: {selectedPawn.number}</strong>}
+      {selectedPawn&&<strong>Polytron: #{selectedPawn.seal} - {pawnName(selectedPawn)}, N: {selectedPawn.number}</strong>}
       {tile&&<strong>Tile: N: {tile.number}</strong>}
       {!selectedPawn&&!tile&&<strong>Empty cell</strong>}
      </div>
