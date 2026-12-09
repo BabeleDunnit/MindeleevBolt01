@@ -116,6 +116,12 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### RC02 v009 — riepilogo sintetico della cella — 9 dicembre 2026
+
+Il pannello della cella selezionata sotto la plancia mostra su righe indipendenti, soltanto se presenti, `<nome univoco Polytrone>: #<Seal> - N: <numero polytronico attuale>` e `Tile: N: <numero polytronico del tile>`. Per una cella senza occupanti resta la dicitura Empty cell. Il nome proviene dal repertorio canonico delle identità tramite pawnName; l'ID non è il numero della manifestazione. Nessuna modifica alle regole o all'inspector esteso. Il testo può andare a capo su viewport stretti senza comprimere il pulsante Info.
+
+Commit [0c0b138](https://github.com/BabeleDunnit/MindeleevBolt01/commit/0c0b1385c6e3e022fd427c919e3ce5859f7ff7bf). Verifica CI e deploy tramite workflow del ramo RC02.
+
 ### RC02 v008 — inspector separato e preview temporanea delle manifestazioni — 9 dicembre 2026
 
 **Richiesta dell'autore:** mostrare separatamente i dati del tile e del Polytrone nella cella (numero polytronico, palette), l'identità immutabile con #Seal e nome, swatch cromatici più grandi e rollover per visualizzare temporaneamente la manifestazione scelta.
