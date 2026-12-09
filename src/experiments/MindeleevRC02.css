@@ -51,3 +51,8 @@
 }
 
 .rc02-inspect-toggle{min-height:44px;padding:8px 12px;border:1px solid #a6cbbd;border-radius:10px;background:#e6f4f0;color:#245c47;font-weight:800;font-size:12px}
+
+/* Multiple identical recovered forms can extend the personal table. Never grow the board overlay vertically. */
+.rc02-manifestation-strip{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;min-width:0;overscroll-behavior-x:contain;scrollbar-width:thin;padding:2px 0}
+.rc02-manifestation-strip span{flex-shrink:0}
+.rc02-tile-count{flex-shrink:0}.rc02-tile-count strong{font-size:15px;white-space:nowrap}
