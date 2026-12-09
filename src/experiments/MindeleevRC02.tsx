@@ -118,7 +118,7 @@ export default function MindeleevRC02(){
      </div>
      <div className="rc02-tile-count"><small>PAWNS / TILES</small><strong>{game.pawns.length} / {game.tiles.length}</strong></div>
     </div>
-    <p className="rc02-instruction">Drag one cell · fusion: same group, adjacent periods.</p>
+    <p className="rc02-instruction">Drag one cell · fusion: identical form and palette.</p>
    </div>
   </section>
   {sheet&&<div className="rc01-modal-layer">
@@ -171,7 +171,7 @@ export default function MindeleevRC02(){
     </section>}
     {cell.nucleus&&<p className="rc02-rule-note">The next Polytron is ready here. A new identity appears after it leaves. Fusion cannot involve the nucleus.</p>}
     {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Any Polytron can recover form {tile.number} from this neutral tile when the cell is free of living Polytrons.</p>}
-    {pawnSelected&&<p className="rc02-rule-note">Fusion: same group, adjacent periods. Attacker +1 period; defender −1 period and next palette. A period-1 defender cannot regress.</p>}
+    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current number and palette. Attacker +1 period; defender −1 period (minimum 1) and next palette.</p>}
     {pawnSelected&&activePawn.manifestations.length===1&&<p className="rc02-rule-note">Last manifestation: no sowing onto empty cells. Recovery and compatible fusion remain possible.</p>}
    </section>
   </div>}
