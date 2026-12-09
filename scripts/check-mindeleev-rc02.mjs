@@ -49,15 +49,20 @@ try{
  assert.deepEqual(forms(2),[1,2,3,4,5],"Harvesting duplicate removes tile but adds no set entry");
  assert.equal(rc.rc02TileAt(game,"1,0"),undefined);
  assert.equal(pawn(3).cellKey,"0,0");
- const before=game,attack=move(2,"2,0");
+ assert.equal(rc.moveRC02Pawn(game,"1,0","2,0",board),null,"Different groups cannot fuse");
+ // Standard opening cannot bootstrap higher periods through sowing or harvest.
+ // Explicit playtest scenario starts with compatible forms 3 and 8.
+ game=rc.initialRC02Game(true);
+ assert(rc.validateRC02Game(game,board));
+ assert.equal(pawn(1).number,3);assert.equal(pawn(2).number,8);
+ const before=game,attack=move(1,"2,0");
  assert(attack.fusion);
- assert.equal(pawn(2).cellKey,"2,0");assert.equal(pawn(1).cellKey,"1,0");
- assert.equal(pawn(2).number,4);assert.equal(pawn(1).number,2);
- assert.equal(pawn(2).col,4);assert.equal(pawn(1).col,5);
+ assert.equal(pawn(1).cellKey,"2,0");assert.equal(pawn(2).cellKey,"1,0");
+ assert.equal(pawn(1).number,8);assert.equal(pawn(2).number,3);
+ assert.equal(pawn(1).col,4);assert.equal(pawn(2).col,5);
  assert.deepEqual(game.tiles,before.tiles,"Fusion leaves underlying tiles unchanged");
- assert.deepEqual(forms(1),[2,3,4,5]);
- assert.deepEqual(forms(2),[1,2,3,4,5]);
- // Same-number different-palette forms coexist, exact duplicates never do.
+ assert.deepEqual(forms(1),[1,2,3,4,5,8]);
+ assert.deepEqual(forms(2),[1,2,3,3,4,5,8]);
  const m=(number,row=2,col=4)=>({number,row,col});
  const ready=rc.initialRC02Game().pawns[0];
  const fixture=(a,d,at=[a],dt=[d],tiles=[])=>({
@@ -65,17 +70,26 @@ try{
    {...ready,...d,seal:2,cellKey:"2,0",manifestations:dt},
    {...ready,seal:3}],tiles,moves:2,lastAction:"test"
  });
- game=fixture(m(3),m(3,2,11),[m(3)],[m(1,3,0),m(3,2,11)]);
- assert(rc.validateRC02Game(game,board));
- assert.equal(rc.moveRC02Pawn(game,"1,0","1,-1",board),null,"Last form cannot be sown");
- move(1,"2,0");
- assert.equal(pawn(1).number,6);assert.deepEqual(forms(1),[3,6]);
- assert.equal(pawn(2).number,1);assert.equal(pawn(2).row,3);assert.equal(pawn(2).col,0);
+ for(let g=1;g<=5;g++){
+  for(const [a,d] of [[g,g+5],[g+5,g+10],[g+10,g+5]]){
+   game=fixture(m(a),m(d,11,11));
+   const previous=game;
+   const result=move(1,"2,0");assert(result.fusion);
+   assert.equal(pawn(1).number,a+5);assert.equal(pawn(2).number,d-5);
+   assert.deepEqual({row:pawn(2).row,col:pawn(2).col},{row:0,col:0});
+   assert.deepEqual(game.tiles,previous.tiles);
+   assert.equal(pawn(1).manifestations.length,2);
+  }
+  for(const [a,d] of [[g,g],[g,g+10],[g+5,g],[g,((g)%5)+6]]){
+   game=fixture(m(a),m(d));
+   assert.equal(rc.moveRC02Pawn(game,"1,0","2,0",board),null,
+    "Same period, nonadjacent period, first-period defender or different group");
+  }
+ }
+ game=fixture(m(3),m(8,2,11),[m(3),m(8)],[m(3,3,0),m(8,2,11)]);
+ move(1,"2,0");assert.equal(pawn(1).manifestations.length,2);
  assert.equal(pawn(2).manifestations.length,2,"Existing identical fusion result not duplicated");
- game=fixture(m(5),m(2,11,11),[m(5)],[m(2,11,11),m(3,0,1)]);
- move(1,"2,0");assert.equal(pawn(1).number,7);
- assert.deepEqual(pawn(2).manifestations,[m(2,11,11),m(3,0,0),m(3,0,1)]);
- assert.equal(pawn(2).number,3);assert.equal(pawn(2).row,0);assert.equal(pawn(2).col,0);
+ assert.equal(pawn(2).number,3);assert.equal(pawn(2).row,3);assert.equal(pawn(2).col,0);
  assert.deepEqual(rc.rc02NextPalette(m(1,11,11)),{row:0,col:0});
  game=fixture(m(1),m(2),[m(1)],[m(2)],[{...m(1,2,5),cellKey:"1,-1"}]);
  move(1,"1,-1");assert.deepEqual(pawn(1).manifestations,[m(1),m(1,2,5)]);
@@ -87,7 +101,7 @@ try{
  // Bounded exhaustive search of all legal moves for ALL living identities.
  const identity=g=>JSON.stringify([g.pawns.map(p=>[p.seal,p.cellKey,p.number,p.row,p.col,p.manifestations]),
   g.tiles.slice().sort((a,b)=>a.cellKey.localeCompare(b.cellKey))]);
- let frontier=[rc.initialRC02Game()],seen=new Set(frontier.map(identity)),checked=0,fusions=0;
+ let frontier=[rc.initialRC02Game(),rc.initialRC02Game(true)],seen=new Set(frontier.map(identity)),checked=0,fusions=0;
  for(let depth=0;depth<4;depth++){
   const following=[];
   for(const g of frontier)for(const p of g.pawns){
@@ -96,6 +110,7 @@ try{
     const d=rc.rc02PawnAt(g,c.key),tile=rc.rc02TileAt(g,c.key);
     const a=rc.assessRC02Move(g,source.key,c.key,board);
     if(old.rcRing(source.q-c.q,source.r-c.r)!==1||c.nucleus||(source.nucleus&&d)||
+     (d&&((p.number-1)%5!==(d.number-1)%5||Math.abs(p.number-d.number)!==5||d.number<=5))||
      (!d&&!tile&&p.manifestations.length===1))assert(!a.allowed);
     if(!a.allowed)continue;
     checked++;
@@ -106,8 +121,11 @@ try{
      fusions++;assert(d);
      const defended=a.next.pawns.find(q=>q.seal===d.seal);
      assert.equal(defended.cellKey,source.key);
-     assert.equal(moved.number,p.number+d.number);
-     assert.equal(defended.number,Math.max(1,Math.abs(p.number-d.number)));
+     assert.equal((p.number-1)%5,(d.number-1)%5);
+     assert.equal(Math.abs(p.number-d.number),5);
+     assert(d.number>5);
+     assert.equal(moved.number,p.number+5);
+     assert.equal(defended.number,d.number-5);
      assert.deepEqual({row:defended.row,col:defended.col},rc.rc02NextPalette(d));
      assert.deepEqual(a.next.tiles,g.tiles);
      assert.equal(moved.row,p.row);assert.equal(moved.col,p.col);
@@ -147,5 +165,5 @@ try{
   scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&scene.includes("board.size*.72")&&scene.includes("actors=new Map")&&
   scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&scene.includes("swapRef"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
-  "legal transitions; unique palette-aware sets, neutral harvesting, fusion sum/difference and swaps, source replenishment and last-form protection.");
+  "legal transitions; unique palette-aware sets, neutral harvesting, same-group adjacent-period fusion and swaps, source replenishment and last-form protection.");
 }finally{await rm(dir,{recursive:true,force:true});}

@@ -2,10 +2,11 @@ import {makeRCBoard,rcRing,rcRingCells,rcAxial,rcKey,rcCellCoordinates,type RCBo
  from "@/polytron/rc01Board";
 import {RC01_SEAL_COUNT,type RCPawn,type RCManifestation} from "@/polytron/rc01Game";
 import {LATIN_SOURCES,GREEK_DESTINATIONS,gradientPair} from "@/polytron/gradientPalettes";
+import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=4;
+export const RC02_VERSION=5;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
@@ -51,7 +52,16 @@ function newPawn(seal:number):RCPawn{
  const table=RC02_INITIAL_NUMBERS.map(number=>({number,row:2,col:4}));
  return {seal,cellKey:RC02_CENTER,...table[0],manifestations:table};
 }
-export function initialRC02Game():RC02Game{
+export function initialRC02Game(fusionPlaytest=false):RC02Game{
+ if(fusionPlaytest){
+  // Explicit optional scenario, not a change to the standard first-period opening.
+  const a=newPawn(1),d=newPawn(2);
+  const advanced={number:8,row:d.row,col:d.col};
+  return {pawns:[{...a,number:3,cellKey:"1,0"},
+   {...d,...advanced,cellKey:"2,0",manifestations:addManifestation(d.manifestations,advanced)},
+   newPawn(3)],tiles:[],moves:0,
+   lastAction:"Fusion playtest · drag #1 (form 3) onto #2 (form 8)."};
+ }
  return {pawns:[newPawn(1)],tiles:[],moves:0,
   lastAction:"Move Polytron #1 from the nucleus to a neighbouring cell."};
 }
@@ -79,8 +89,9 @@ export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  return game.tiles.every(validManifestation);
 }
 /** Empty/tiled destinations retain sowing/harvesting. Living destinations
- * take priority: identities exchange cells and discover sum / absolute
- * difference forms. Both previous entries remain in their personal sets.
+ * take priority only for equal groups and adjacent periods: identities
+ * exchange cells; attacker advances one period, defender regresses one.
+ * Both previous entries remain in their personal sets.
  * The nucleus is excluded from both sides of fusion so it stays a source. */
 export function assessRC02Move(game:RC02Game,source:string,target:string,board:RCBoard):RC02Assessment{
  const reject=(reason:string):RC02Assessment=>
@@ -94,15 +105,22 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
  const defender=rc02PawnAt(game,target);
  if(defender){
   if(from.nucleus)return reject("Move out of the nucleus before a fusion.");
-  const sum=p.number+defender.number;
-  if(!Number.isSafeInteger(sum))return reject("Polytronic number exceeds the safe integer range.");
-  const a={number:sum,row:p.row,col:p.col};
-  const d={number:Math.max(1,Math.abs(p.number-defender.number)),...rc02NextPalette(defender)};
+  const ap=periodOf(p.number),dp=periodOf(defender.number);
+  if(groupOf(p.number)!==groupOf(defender.number))
+   return reject("Fusion requires the same group.");
+  if(Math.abs(ap-dp)!==1)
+   return reject("Fusion requires adjacent periods.");
+  if(dp===1)return reject("The defender cannot regress below period 1.");
+  const nextNumber=p.number+5;
+  if(!Number.isSafeInteger(nextNumber))return reject("Polytronic number exceeds the safe integer range.");
+  const a={number:nextNumber,row:p.row,col:p.col};
+  const d={number:defender.number-5,...rc02NextPalette(defender)};
   const attacker:RCPawn={...p,...a,cellKey:target,manifestations:addManifestation(p.manifestations,a)};
   const defended:RCPawn={...defender,...d,cellKey:source,manifestations:addManifestation(defender.manifestations,d)};
   const next:RC02Game={...game,pawns:game.pawns.map(q=>q.seal===p.seal?attacker:q.seal===defender.seal?defended:q),
-   moves:game.moves+1,lastAction:"Fusion · #"+p.seal+": "+p.number+" + "+defender.number+" = "+a.number+
-    " · #"+defender.seal+": "+d.number+" · "+gradientPair(d.row,d.col).name};
+   moves:game.moves+1,lastAction:"Fusion · G"+groupOf(p.number)+" · #"+p.seal+": "+p.number+" → "+a.number+
+    " (+1 period) · #"+defender.seal+": "+defender.number+" → "+d.number+
+    " (−1 period) · "+gradientPair(d.row,d.col).name};
   if(!validateRC02Game(next,board))return reject("Invalid fusion state.");
   return {allowed:true,reason:next.lastAction,next,deposited:null,recovered:null,fusion:{attacker,defender:defended}};
  }
