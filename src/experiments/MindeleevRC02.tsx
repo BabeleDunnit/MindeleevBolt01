@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {rcCellCoordinates} from "@/polytron/rc01Board";
-import {pawnDNA,pawnIdentity,pawnPalette,type RCManifestation,type RCPawn} from "@/polytron/rc01Game";
+import {pawnDNA,pawnIdentity,type RCManifestation,type RCPawn} from "@/polytron/rc01Game";
 import {gradientCss,gradientPair} from "@/polytron/gradientPalettes";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 import {makeRC02Board,initialRC02Game,moveRC02Pawn,rc02TileAt,rc02PawnAt,rc02ManifestationKey,assessRC02Move,RC02_VERSION,RC02_CENTER} from "@/polytron/rc02Game";
@@ -9,6 +9,18 @@ import RC01ThreeInspector from "@/experiments/RC01ThreeInspector";
 import type {RCViewMode} from "@/experiments/rc01Camera";
 import "./MindeleevRC01.css";
 import "./MindeleevRC02.css";
+
+function ManifestationDetails({manifestation,label}:{manifestation:RCManifestation;label:string}){
+ const palette=gradientPair(manifestation.row,manifestation.col);
+ return <dl className="rc01-details rc02-manifestation-details" aria-label={label}>
+  <div><dt>Polytronic Number</dt><dd>{manifestation.number}</dd></div>
+  <div><dt>Group / Period</dt><dd>{groupOf(manifestation.number)} / {periodOf(manifestation.number)}</dd></div>
+  <div><dt>Conway DNA</dt><dd>{pawnDNA({...manifestation,seal:1,cellKey:"",manifestations:[]})}</dd></div>
+  <div className="rc01-palette-detail"><dt>Palette</dt><dd>{palette.name}
+   <span className="rc01-palette-continuous" style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}/>
+  </dd></div>
+ </dl>;
+}
 
 export default function MindeleevRC02(){
  const stage=useRef<HTMLElement>(null),busyRef=useRef(false);
@@ -21,6 +33,8 @@ export default function MindeleevRC02(){
  const [activeSeal,setActiveSeal]=useState(1);
  const [sheet,setSheet]=useState(false);
  const [inspectIndex,setInspectIndex]=useState<number|null>(null);
+ const [hoverIndex,setHoverIndex]=useState<number|null>(null);
+ const [focusIndex,setFocusIndex]=useState<number|null>(null);
  const [inspectTile,setInspectTile]=useState(false);
  const [busy,setBusy]=useState(false);
  const [mode,setMode]=useState<RCViewMode>("map");
@@ -47,19 +61,27 @@ export default function MindeleevRC02(){
   const moving=rc02PawnAt(game,from);
   if(moving)setActiveSeal(moving.seal);
   setGame(old=>moveRC02Pawn(old,from,to,board)??old);
-  setSelected(to);setInspectIndex(null);setInspectTile(false);
+  setSelected(to);setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);setInspectTile(false);
  };
- const select=(key:string)=>{setSelected(key);setInspectIndex(null);setInspectTile(false);
+ const select=(key:string)=>{setSelected(key);setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);setInspectTile(false);
   const p=rc02PawnAt(game,key);if(p)setActiveSeal(p.seal);};
  const cell=board.cells.find(c=>c.key===selected)!;
  const selectedPawn=rc02PawnAt(game,selected);
  const activePawn=selectedPawn??game.pawns.find(p=>p.seal===activeSeal)??game.pawns[0];
  const pawnSelected=!!selectedPawn;
  const tile=rc02TileAt(game,selected);
- const cellManifestation=selectedPawn&&!inspectTile?selectedPawn:tile;
- const lens=selectedPawn&&inspectIndex!==null?selectedPawn.manifestations[inspectIndex]:undefined;
- const inspected:RCManifestation|undefined=inspectTile?tile:lens??cellManifestation;
+ // Temporary preview takes priority over an explicitly chosen preview.
+ // Cell occupancy and the actual current manifestation NEVER depend on it.
+ const transientIndex=hoverIndex??focusIndex;
+ const transient=selectedPawn&&transientIndex!==null?selectedPawn.manifestations[transientIndex]:undefined;
+ const pinned=selectedPawn&&inspectIndex!==null?selectedPawn.manifestations[inspectIndex]:undefined;
+ const lens=transient??(!inspectTile?pinned:undefined);
+ const previewingTile=!transient&&!!tile&&(inspectTile||!selectedPawn);
+ const inspected:RCManifestation|undefined=lens??(previewingTile?tile:selectedPawn);
  const model:RCPawn|undefined=inspected?{...activePawn,...inspected,cellKey:selected}:undefined;
+ const previewKind=lens?"Manifestation preview":previewingTile?"Tile geometry":"Current Polytron";
+ const showCurrent=()=>{setInspectTile(false);setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);};
+ const closeInspector=()=>{showCurrent();setSheet(false);};
  const move=assessRC02Move(game,activePawn.cellKey,selected,board);
  const currentIndex=activePawn.manifestations.findIndex(m=>m.number===activePawn.number&&m.row===activePawn.row&&m.col===activePawn.col);
  const cellLabel=selectedPawn?"Polytron #"+selectedPawn.seal+" · form "+selectedPawn.number+(tile?" · tile "+tile.number:""):
@@ -70,7 +92,7 @@ export default function MindeleevRC02(){
  const reset=()=>{
   if(busyRef.current)return;
   setGame(initialRC02Game(fusionPlaytest));setSelected(RC02_CENTER);setActiveSeal(1);setSheet(false);
-  setInspectIndex(null);setInspectTile(false);setMode("map");
+  setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);setInspectTile(false);setMode("map");
   setCommand(old=>({id:old.id+1,mode:"map",key:RC02_CENTER}));
  };
  return <main className="rc01-page rc02-page">
@@ -99,7 +121,7 @@ export default function MindeleevRC02(){
    <div className="rc02-bottom">
     <div className="rc02-selected">
      <div><small>CELL {rcCellCoordinates(cell)}</small><strong>{cellLabel}</strong></div>
-     <button type="button" disabled={busy} onClick={()=>{setInspectIndex(null);setInspectTile(false);setSheet(true);}}>
+     <button type="button" disabled={busy} onClick={()=>{setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);setInspectTile(false);setSheet(true);}}>
       Info
      </button>
     </div>
@@ -122,45 +144,57 @@ export default function MindeleevRC02(){
    </div>
   </section>
   {sheet&&<div className="rc01-modal-layer">
-   <button className="rc01-scrim" type="button" aria-label="Close inspector" onClick={()=>setSheet(false)}/>
+   <button className="rc01-scrim" type="button" aria-label="Close inspector" onClick={closeInspector}/>
    <section role="dialog" aria-modal="true" aria-label="Cell inspector" className="rc01-sheet">
     <div className="rc01-sheet-handle"/>
-    <button type="button" className="rc01-close" aria-label="Close inspector" onClick={()=>setSheet(false)}>×</button>
-    {model&&<RC01ThreeInspector pawn={model}/>}
+    <button type="button" className="rc01-close" aria-label="Close inspector" onClick={closeInspector}>×</button>
+    {model&&<div className="rc02-preview-dock" aria-label="Temporary geometry preview">
+     <RC01ThreeInspector pawn={model}/>
+     <div className="rc02-preview-caption">
+      <div><small>{previewKind}</small><strong>{model.number} · {gradientPair(model.row,model.col).name}</strong></div>
+      {(lens||previewingTile)&&selectedPawn&&<button type="button" className="rc02-inspect-toggle" onClick={showCurrent}>Current</button>}
+     </div>
+    </div>}
     <div className="rc01-sheet-kicker">MUTATRON · CELL {rcCellCoordinates(cell)}</div>
-    <h2>{pawnSelected?pawnIdentity(activePawn):tile?"Manifestation tile":cell.nucleus?"Nucleus":"Empty cell"}</h2>
+    <h2>{selectedPawn?pawnIdentity(selectedPawn):tile?"Manifestation tile":cell.nucleus?"Nucleus":"Empty cell"}</h2>
     <dl className="rc01-details">
      <div><dt>Cell (ring, idxInRing)</dt><dd>{rcCellCoordinates(cell)}</dd></div>
      <div><dt>Occupancy</dt><dd>{pawnSelected?(tile?"Polytron + deposited tile":"Living Polytron"):tile?"Deposited tile":"Empty"}</dd></div>
-     {model&&<>
-      <div><dt>Polytronic Number</dt><dd>{model.number}{pawnSelected&&lens&&rc02ManifestationKey(lens)!==rc02ManifestationKey(activePawn)?" · available":""}</dd></div>
-      <div><dt>Conway DNA</dt><dd>{pawnDNA(model)}</dd></div>
-      <div><dt>Group / Period</dt><dd>{groupOf(model.number)} / {periodOf(model.number)}</dd></div>
-      <div className="rc01-palette-detail"><dt>Palette</dt><dd>{pawnPalette(model).name}
-       <span className="rc01-palette-continuous" style={{background:gradientCss(
-        pawnPalette(model).primary.hex,pawnPalette(model).secondary.hex)}}/></dd></div>
-     </>}
-     {pawnSelected&&<div><dt>Current manifestation</dt><dd>{activePawn.number} · {gradientPair(activePawn.row,activePawn.col).name}</dd></div>}
-     {pawnSelected&&tile&&<>
-      <div><dt>Tile beneath Polytron</dt><dd>{tile.number} · {pawnPalette({...activePawn,...tile}).name}</dd></div>
-      <div><dt>Tile group / period</dt><dd>{groupOf(tile.number)} / {periodOf(tile.number)}</dd></div>
-      <div><dt>Inspect geometry</dt><dd><button type="button" className="rc02-inspect-toggle" onClick={()=>{setInspectTile(v=>!v);setInspectIndex(null);}}>
-       {inspectTile?"Inspect Polytron":"Inspect tile"}</button></dd></div>
-     </>}
-     {!pawnSelected&&<div><dt>Move from current cell</dt><dd>{move.allowed?move.reason:move.reason}</dd></div>}
+     {!pawnSelected&&<div><dt>Move from current cell</dt><dd>{move.reason}</dd></div>}
     </dl>
+    <section className="rc02-occupant-card" aria-label="Polytron in cell">
+     <h3>Polytron in cell</h3>
+     {selectedPawn?<><div className="rc02-occupant-identity">{pawnIdentity(selectedPawn)}</div>
+      <ManifestationDetails manifestation={selectedPawn} label="Actual current Polytron manifestation"/>
+      <button type="button" className="rc02-inspect-toggle" onClick={showCurrent}>Inspect current Polytron</button>
+     </>:<p>No Polytron in this cell.</p>}
+    </section>
+    <section className="rc02-occupant-card" aria-label="Tile in cell">
+     <h3>Tile in cell</h3>
+     {tile?<><ManifestationDetails manifestation={tile} label="Deposited tile manifestation"/>
+      {selectedPawn&&<button type="button" className="rc02-inspect-toggle" onClick={()=>{
+       showCurrent();setInspectTile(true);
+      }}>Inspect tile</button>}
+     </>:<p>No tile in this cell.</p>}
+    </section>
     {pawnSelected&&<section className="rc02-table-inspector">
      <h3>Personal Mindeleev Table · {activePawn.manifestations.length}</h3>
      <p>Each entry is a unique combination of Polytronic Number and palette. Different palettes of the same number remain separate.
-      Select a form to inspect its geometry; the current form changes only through a move.</p>
+      Hover or focus a form for a temporary 3D preview. On touch, tap a form to preview it; tap again or Current to return. Preview never changes the game.</p>
      <div className="rc02-table-entries">
       {activePawn.manifestations.map((m,i)=>{
        const isCurrent=i===currentIndex;
-       const preview=!inspectTile&&(inspectIndex===i||(inspectIndex===null&&isCurrent));
+       const preview=!previewingTile&&(transientIndex!==null?transientIndex===i:
+        inspectIndex===i||(inspectIndex===null&&isCurrent));
        const palette=gradientPair(m.row,m.col);
        return <button type="button" key={rc02ManifestationKey(m)} aria-pressed={preview}
         aria-label={"Form "+m.number+" · "+palette.name+(isCurrent?" · current":"")}
-        onClick={()=>{setInspectTile(false);setInspectIndex(isCurrent?null:i);}}>
+        onPointerEnter={e=>{if(e.pointerType!=="touch")setHoverIndex(i);}}
+        onPointerLeave={()=>setHoverIndex(old=>old===i?null:old)}
+        onPointerCancel={()=>setHoverIndex(null)}
+        onFocus={e=>{if(e.currentTarget.matches(":focus-visible"))setFocusIndex(i);}}
+        onBlur={()=>setFocusIndex(old=>old===i?null:old)}
+        onClick={()=>{setInspectTile(false);setInspectIndex(old=>old===i||isCurrent?null:i);}}>
         <span className="rc02-manifestation-gradient" style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}>
          <strong>{m.number}</strong><small>{isCurrent?"Current":pawnDNA({...activePawn,...m})}</small>
         </span>

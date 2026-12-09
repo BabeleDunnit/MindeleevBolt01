@@ -183,6 +183,15 @@ try{
  assert(ui.includes("RELEASE CANDIDATE 02")&&ui.includes("Personal Mindeleev Table")&&
   ui.includes("Cell inspector")&&ui.includes("RC01ThreeInspector")&&
   ui.includes("Manifestation tile")&&ui.includes("Empty cell")&&ui.includes("rc02-manifestation-gradient"));
+ // Inspect actual occupants independently of the temporary geometry preview.
+ assert(ui.includes('manifestation={selectedPawn}')&&ui.includes('manifestation={tile}')&&
+  ui.includes('pawnIdentity(selectedPawn)')&&ui.includes('Actual current Polytron manifestation')&&
+  ui.includes('Deposited tile manifestation')&&ui.includes('onPointerEnter=')&&
+  ui.includes('onPointerLeave=')&&ui.includes('onFocus=')&&ui.includes('onBlur=')&&
+  ui.includes('const transientIndex=hoverIndex??focusIndex')&&
+  ui.includes('Preview never changes the game')&&ui.includes('rc02-preview-dock'));
+ const css=await readFile("src/experiments/MindeleevRC02.css","utf8");
+ assert(css.includes("position:sticky;top:0")&&css.includes("min-height:62px"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
   scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&scene.includes("board.size*.72")&&scene.includes("actors=new Map")&&
   scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&scene.includes("swapRef")&&scene.includes("model.root.rotation.z=rc02TileAngle(cell)")&&

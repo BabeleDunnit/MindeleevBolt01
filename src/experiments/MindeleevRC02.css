@@ -67,3 +67,31 @@
 .rc02-manifestation-gradient strong,.rc02-manifestation-gradient small{background:#fffffff0;color:#29483b;border-radius:5px;padding:2px 6px}
 .rc02-table-entries .rc02-manifestation-palette{font-size:11px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
 .rc02-table-entries button[aria-pressed=true]{border:2px solid #347e64;padding:4px}
+
+/* RC02 v008: independent factual occupancy cards and persistent preview dock.
+   Keep the same WebGL canvas while scrolling / rolling over table entries. */
+.rc02-page .rc02-preview-dock{position:sticky;top:0;z-index:2;background:#fbfcfa;
+ padding:5px 0 8px;border-bottom:1px solid #dfe9e1;box-shadow:0 6px 12px #fbfcfae0}
+.rc02-page .rc02-preview-dock .rc01-three-inspector{height:clamp(110px,22dvh,180px);max-width:320px}
+.rc02-preview-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;
+ min-height:46px;padding:3px 4px;color:#294c3c}
+.rc02-preview-caption>div{display:grid;gap:3px;min-width:0}
+.rc02-preview-caption small{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#658676}
+.rc02-preview-caption strong{font-size:13px;overflow-wrap:anywhere}
+.rc02-page .rc01-close{z-index:4}
+.rc02-occupant-card{margin:12px 0;padding:12px;border:1px solid #d6e5db;border-radius:12px;background:#f5f9f5}
+.rc02-occupant-card h3{margin:0 0 9px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#567866}
+.rc02-occupant-identity{font-size:17px;font-weight:800;color:#234a39;margin-bottom:8px;overflow-wrap:anywhere}
+.rc02-occupant-card>p{margin:3px 0;color:#6b8577;font-size:13px}
+.rc02-occupant-card .rc01-details>div{padding:9px 0}
+.rc02-occupant-card .rc01-palette-continuous{height:30px}
+.rc02-occupant-card .rc02-inspect-toggle{width:100%;margin-top:5px}
+.rc02-manifestation-strip span{min-width:55px;height:36px}
+.rc02-table-entries{gap:10px}
+.rc02-table-entries button{min-height:94px;padding:6px}
+.rc02-table-entries .rc02-manifestation-gradient{min-height:62px;padding:8px;align-items:flex-start}
+.rc02-table-entries .rc02-manifestation-gradient strong{font-size:25px;padding:3px 8px}
+.rc02-table-entries .rc02-manifestation-gradient small{font-size:10px;max-width:58%;overflow-wrap:anywhere}
+.rc02-table-entries button[aria-pressed=true]{padding:5px}
+.rc02-table-entries button:focus-visible{outline:2px solid #357e63;outline-offset:2px}
+@media(max-height:520px){.rc02-page .rc02-preview-dock .rc01-three-inspector{height:90px}}
