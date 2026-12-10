@@ -116,6 +116,12 @@ Orientamenti progettuali acquisiti nelle sessioni di ricerca:
 
 **Regressioni:** modelli in più configurazioni e simmetrie, eredità post-Dance e variazione portata, segni opposti guadagno/perdita, assenza di profitto da inattività nel modello Miglioramento, identità del modello Attuale, energia riservata e impossibilità di saldi sotto l'impegno, UI e calcoli Analyzer. [CI/build/Pages](https://github.com/BabeleDunnit/MindeleevBolt01/actions/runs/46052332773) (verificare esito definitivo del workflow). Le tre economie sono **ipotesi in prova**, non una regola RC01; occorre osservare anche possibili strategie di sfruttamento come l'Evolve gratuito ripetuto e la presentazione opportunistica di commissioni favorevoli. Prossimo passo: test di deriva del saldo lungo sequenze, confronto per raggio, portata, densità, qualità e Dance, senza modificare il valutatore estetico prematuramente.
 
+### RC02 v012 — presa per corrispondenza del numero polytronico — 10 dicembre 2026
+
+**Decisione dell'autore:** la presa/fusione richiede soltanto lo stesso numero polytronico delle manifestazioni esplicite attuali, anche se le palette differiscono. Questo sostituisce il vincolo cromatico delle versioni v006–v011 e risolve il blocco della prima fusione introdotto dalle palette di nascita distinte. L'attaccante mantiene la propria palette e avanza di un periodo; il difensore regredisce di un periodo (minimo primo periodo), incrementa la propria palette nell'enumerazione primaria-first e rimane a Home. Invariati set personali distinti per numero e palette, tile sottostanti, adiacenza e divieto di coinvolgere il nucleo. Il playtest opzionale usa ora le palette di nascita distinte.
+
+Test dell'apertura standard: uscita di #1 e #2 in celle adiacenti, entrambi N=2 con palette diverse; terza mossa, presa di #1 su #2, N=7 per #1 e #2 a Home con N=2 e palette incrementata. Test di cattura con differenze primarie/secondarie, tutti i gruppi, periodi 1–3, rifiuto di numeri diversi, wrap-around e conservazione delle identità. Commit [0a7fed6](https://github.com/BabeleDunnit/MindeleevBolt01/commit/0a7fed6b9c87752e51dc1e8e366fa3a111664b4e). Verifica CI/deploy tramite workflow RC02.
+
 ### RC02 v011 — presa a Home e palette della sorgente — 10 dicembre 2026
 
 **Decisioni dell'autore:** sostituire lo scambio di posizione della fusione con una presa che manda il difensore a Home, senza possibilità di ritorno per ora. Ogni nuovo Polytrone al nucleo riceve una palette successiva, con il primario che varia più rapidamente del secondario.
