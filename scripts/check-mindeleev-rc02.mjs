@@ -52,8 +52,8 @@ try{
  assert.equal(rc.moveRC02Pawn(game,"0,0","2,0",board),null);
  move(1,"1,0");assert.equal(pawn(1).number,2);
  assert.equal(pawn(2).cellKey,"0,0");
- assert.deepEqual({row:pawn(2).row,col:pawn(2).col},{row:3,col:4});
- assert(pawn(2).manifestations.every(m=>m.row===3&&m.col===4));
+ assert.deepEqual({row:pawn(2).row,col:pawn(2).col},{row:3,col:3});
+ assert(pawn(2).manifestations.every(m=>m.row===3&&m.col===3));
  assert.equal(rc.moveRC02Pawn(game,"0,0","1,0",board),null,"No fusion from nucleus");
  assert.equal(rc.moveRC02Pawn(game,"1,0","0,0",board),null);
  move(1,"2,0");
@@ -63,14 +63,16 @@ try{
  assert.equal(rc.rc02TileAt(game,"1,0"),undefined);
  assert.equal(pawn(3).cellKey,"0,0");
  assert.equal(rc.moveRC02Pawn(game,"1,0","2,0",board),null,"Different groups cannot fuse");
- // In a standard opening different Seals start with different palettes.
+ // All 72 identities cycle through the twelve diagonal color families.
  const paletteKeys=new Set();
  for(let seal=1;seal<=72;seal++){
   const p=rc.rc02SpawnPalette(seal);
+  assert.equal(p.row,p.col);
+  assert.equal(p.row,(seal+1)%12);
   paletteKeys.add(p.row+":"+p.col);
-  if(seal<72)assert.deepEqual(rc.rc02NextPalette(p),rc.rc02SpawnPalette(seal+1));
+  assert.deepEqual(p,rc.rc02SpawnPalette(seal+12));
  }
- assert.equal(paletteKeys.size,72);
+ assert.equal(paletteKeys.size,12);
  assert.deepEqual(rc.rc02NextPalette({row:11,col:4}),{row:0,col:5});
  game=rc.initialRC02Game();
  move(1,"1,0");move(2,"0,1");
@@ -79,7 +81,9 @@ try{
  const opening=game,firstFusion=move(1,"0,1");
  assert(firstFusion.fusion,"Same current number permits capture across different palettes");
  assert.equal(pawn(1).number,7);
- assert.deepEqual({row:pawn(1).row,col:pawn(1).col},rc.rc02SpawnPalette(1));
+ assert.deepEqual({row:pawn(1).row,col:pawn(1).col},{row:2,col:3});
+ assert(pawn(1).manifestations.some(m=>m.number===7&&m.row===2&&m.col===3));
+ assert(pawn(1).manifestations.some(m=>m.number===2&&m.row===2&&m.col===2));
  assert.equal(pawn(2).number,2);
  assert.deepEqual({row:pawn(2).row,col:pawn(2).col},rc.rc02NextPalette(rc.rc02SpawnPalette(2)));
  assert.equal(game.home[0].seal,2);
@@ -100,7 +104,8 @@ try{
  assert(!rc.rc02PawnAt(game,"1,0"));assert(!game.pawns.some(p=>p.seal===2));
  assert.equal(rc.moveRC02Pawn(game,"","1,0",board),null);
  assert.equal(pawn(1).number,8);assert.equal(pawn(2).number,3);
- assert.equal(pawn(1).col,4);assert.equal(pawn(2).col,4);assert.equal(pawn(2).row,4);
+ assert.equal(pawn(1).row,2);assert.equal(pawn(1).col,3);
+ assert.equal(pawn(2).col,3);assert.equal(pawn(2).row,4);
  assert.deepEqual(game.tiles,before.tiles,"Fusion leaves underlying tiles unchanged");
  assert.deepEqual(forms(1),[1,2,3,4,5,8]);
  assert.deepEqual(forms(2),[1,2,3,3,4,5]);
@@ -132,12 +137,25 @@ try{
     game=fixture(a,d);
     assert(move(1,"2,0").fusion,"Matching number permits fusion regardless of palette");
     assert.equal(pawn(1).number,n+5);
-    assert.deepEqual({row:pawn(1).row,col:pawn(1).col},{row:a.row,col:a.col});
+    assert.deepEqual({row:pawn(1).row,col:pawn(1).col},{row:a.row,col:d.col});
     assert.equal(pawn(2).number,n>5?n-5:n);
     assert.deepEqual({row:pawn(2).row,col:pawn(2).col},rc.rc02NextPalette(d));
    }
   }
  }
+ // Every one of the 144 color pairs is constructible by the fusion
+ // operator on diagonal inputs. This is a local rule test, not a proof
+ // that all pairs can be obtained in one actual game.
+ const offspringPalettes=new Set();
+ for(let row=0;row<12;row++)for(let col=0;col<12;col++){
+  game=fixture(m(2,row,row),m(2,col,col));
+  assert(move(1,"2,0").fusion);
+  assert.equal(pawn(1).number,7);
+  assert.deepEqual({row:pawn(1).row,col:pawn(1).col},{row,col});
+  offspringPalettes.add(pawn(1).row+":"+pawn(1).col);
+ }
+ assert.equal(offspringPalettes.size,144);
+ // Exact duplicates remain forbidden even when the new palette is mixed.
  game=fixture(m(8,2,11),m(8,2,11),[m(8,2,11),m(13,2,11)],[m(3,3,11),m(8,2,11)]);
  move(1,"2,0");assert.equal(pawn(1).manifestations.length,2);
  assert.equal(pawn(2).manifestations.length,2,"Existing identical fusion result not duplicated");
@@ -180,7 +198,7 @@ try{
      assert.equal(defended.number,d.number>5?d.number-5:d.number);
      assert.deepEqual({row:defended.row,col:defended.col},rc.rc02NextPalette(d));
      assert.deepEqual(a.next.tiles,g.tiles);
-     assert.equal(moved.row,p.row);assert.equal(moved.col,p.col);
+     assert.equal(moved.row,p.row);assert.equal(moved.col,d.col);
      for(const m of p.manifestations)assert(moved.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(m)));
      for(const m of d.manifestations)assert(defended.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(m)));
     }else if(a.recovered){
@@ -231,7 +249,8 @@ try{
  assert(ui.includes('{selectedPawn&&<strong>Polytron: #{selectedPawn.seal} - {pawnName(selectedPawn)}, N: {selectedPawn.number}</strong>}')&&
   ui.includes('{tile&&<strong>Tile: N: {tile.number}</strong>}')&&
   ui.includes('{!selectedPawn&&!tile&&<strong>Empty cell</strong>}'));
- assert(ui.includes("fusion: same current number")&&ui.includes("regardless of palette"));
+ assert(ui.includes("fusion: same current number")&&ui.includes("regardless of palette")&&
+  ui.includes("12 diagonal palettes")&&ui.includes("its own primary and the defender's secondary"));
  const css=await readFile("src/experiments/MindeleevRC02.css","utf8");
  assert(css.includes("position:sticky;top:0")&&css.includes("min-height:62px"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
@@ -239,5 +258,5 @@ try{
   scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&!scene.includes("swapRef")&&scene.includes("if(frame.victim)world.pose(frame.victim)")&&scene.includes("attacker,victim,victimRotation,others")&&scene.includes("model.root.rotation.z=rc02TileAngle(cell)")&&
   scene.includes("world.idle(dt)")&&scene.includes("a.model.spin.rotation.set")&&scene.includes("prefers-reduced-motion"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
-  "legal transitions; unique palette-aware sets, neutral harvesting, same-number fusion across palettes, period floor, capture to Home, primary-first source replenishment and last-form protection.");
+  "legal transitions; unique palette-aware sets, neutral harvesting, same-number fusion across palettes, period floor, capture to Home, diagonal source replenishment, primary-secondary recombination and last-form protection.");
 }finally{await rm(dir,{recursive:true,force:true});}
