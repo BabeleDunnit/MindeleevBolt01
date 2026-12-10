@@ -100,3 +100,10 @@
 .rc02-cell-summary{flex:1;min-width:0}
 .rc02-cell-summary strong{line-height:1.35;overflow-wrap:anywhere}
 .rc02-selected button{flex-shrink:0}
+
+/* Home is a read-only roster, not a second movable board. */
+.rc02-home-button{min-height:44px;padding:4px 8px;border:1px solid #a6cbbd;border-radius:8px;background:#e6f4f0;color:#245c47;font-weight:800;font-size:10px;white-space:nowrap;cursor:pointer}
+.rc02-home-sheet .rc02-occupant-card h3{font-size:15px;text-transform:none;letter-spacing:0}
+.rc02-home-manifestations{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rc02-home-manifestations>span{display:grid;place-items:center;min-width:52px;height:34px;border-radius:6px;border:1px solid #78998d}
+.rc02-home-manifestations b{background:#fffffff0;color:#253f36;border-radius:4px;padding:2px 6px}

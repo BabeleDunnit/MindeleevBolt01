@@ -32,6 +32,7 @@ export default function MindeleevRC02(){
  const [selected,setSelected]=useState(RC02_CENTER);
  const [activeSeal,setActiveSeal]=useState(1);
  const [sheet,setSheet]=useState(false);
+ const [homeOpen,setHomeOpen]=useState(false);
  const [inspectIndex,setInspectIndex]=useState<number|null>(null);
  const [hoverIndex,setHoverIndex]=useState<number|null>(null);
  const [focusIndex,setFocusIndex]=useState<number|null>(null);
@@ -90,7 +91,7 @@ export default function MindeleevRC02(){
  };
  const reset=()=>{
   if(busyRef.current)return;
-  setGame(initialRC02Game(fusionPlaytest));setSelected(RC02_CENTER);setActiveSeal(1);setSheet(false);
+  setGame(initialRC02Game(fusionPlaytest));setSelected(RC02_CENTER);setActiveSeal(1);setSheet(false);setHomeOpen(false);
   setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);setInspectTile(false);setMode("map");
   setCommand(old=>({id:old.id+1,mode:"map",key:RC02_CENTER}));
  };
@@ -142,11 +143,37 @@ export default function MindeleevRC02(){
         <b>{m.number}</b></span>;
       })}
      </div>
-     <div className="rc02-tile-count"><small>PAWNS / TILES</small><strong>{game.pawns.length} / {game.tiles.length}</strong></div>
+     <div className="rc02-tile-count"><small>PAWNS / TILES</small><strong>{game.pawns.length} / {game.tiles.length}</strong>
+      <button type="button" className="rc02-home-button" disabled={busy} onClick={()=>setHomeOpen(true)}
+       aria-label={"Home · "+game.home.length+" captured Polytrons"}>HOME {game.home.length}</button>
+     </div>
     </div>
     <p className="rc02-instruction">Drag one cell · fusion: identical form and palette.</p>
    </div>
   </section>
+  {homeOpen&&<div className="rc01-modal-layer">
+   <button className="rc01-scrim" type="button" aria-label="Close Home" onClick={()=>setHomeOpen(false)}/>
+   <section role="dialog" aria-modal="true" aria-label="Home roster" className="rc01-sheet rc02-home-sheet">
+    <div className="rc01-sheet-handle"/>
+    <button type="button" className="rc01-close" aria-label="Close Home" onClick={()=>setHomeOpen(false)}>×</button>
+    <div className="rc01-sheet-kicker">CAPTURED POLYTRONS</div>
+    <h2>Home · {game.home.length}</h2>
+    <p className="rc02-rule-note">Captured identities remain here with their own Mindeleev Tables. Returning to the Mutatron is not available yet.</p>
+    {!game.home.length&&<p>No captured Polytrons.</p>}
+    {game.home.map(p=><section className="rc02-occupant-card" key={p.seal}>
+     <h3>{pawnIdentity(p)}</h3>
+     <ManifestationDetails manifestation={p} label="Current Home manifestation"/>
+     <div className="rc02-home-manifestations" aria-label="Personal Mindeleev Table">
+      {p.manifestations.map(m=>{
+       const palette=gradientPair(m.row,m.col);
+       return <span key={rc02ManifestationKey(m)} title={palette.name}
+        aria-label={"Form "+m.number+" · "+palette.name}
+        style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}><b>{m.number}</b></span>;
+      })}
+     </div>
+    </section>)}
+   </section>
+  </div>}
   {sheet&&<div className="rc01-modal-layer">
    <button className="rc01-scrim" type="button" aria-label="Close inspector" onClick={closeInspector}/>
    <section role="dialog" aria-modal="true" aria-label="Cell inspector" className="rc01-sheet">
@@ -207,9 +234,9 @@ export default function MindeleevRC02(){
       })}
      </div>
     </section>}
-    {cell.nucleus&&<p className="rc02-rule-note">The next Polytron is ready here. A new identity appears after it leaves. Fusion cannot involve the nucleus.</p>}
+    {cell.nucleus&&<p className="rc02-rule-note">The nucleus supplies the next identity with the next primary-first palette, until all 72 identities have entered. Fusion cannot involve the nucleus.</p>}
     {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Any Polytron can recover form {tile.number} from this neutral tile when the cell is free of living Polytrons.</p>}
-    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current number and palette. Attacker +1 period; defender −1 period (minimum 1) and next palette.</p>}
+    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current number and palette. Attacker +1 period; defender −1 period (minimum 1), next primary-first palette, and Home.</p>}
     {pawnSelected&&activePawn.manifestations.length===1&&<p className="rc02-rule-note">Last manifestation: no sowing onto empty cells. Recovery and compatible fusion remain possible.</p>}
    </section>
   </div>}

@@ -6,10 +6,10 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=10;
+export const RC02_VERSION=11;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
-export type RC02Game={pawns:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
+export type RC02Game={pawns:RCPawn[];home:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
 export type RC02Assessment={
  allowed:boolean;reason:string;next:RC02Game|null;
  deposited:RC02Tile|null;recovered:RC02Tile|null;
@@ -17,7 +17,8 @@ export type RC02Assessment={
 };
 
 /** Reuse the RC01 stage and its exact width, nucleus and outer extent.
- * The radius-2 hull is 8 cell radii wide instead of 17. No Home is used.
+ * The radius-2 hull is 8 cell radii wide instead of 17. Inherited Home
+ * positions are physical capture destinations; the Home roster is read-only.
  */
 export function makeRC02Board(width:number,height:number):RCBoard{
  const original=makeRCBoard(width,height);
@@ -52,25 +53,34 @@ const addManifestation=(table:readonly RCManifestation[],m:RCManifestation)=>
 const validManifestation=(m:RCManifestation)=>Number.isSafeInteger(m.number)&&m.number>=1&&
  Number.isInteger(m.row)&&m.row>=0&&m.row<LATIN_SOURCES.length&&
  Number.isInteger(m.col)&&m.col>=0&&m.col<GREEK_DESTINATIONS.length;
-/** Same row-major enumeration as ALL_GRADIENTS: destination first, then source. */
+/** RC02 column-major enumeration: primary varies fastest, then secondary.
+ * Same enumeration for new Seals and captured defenders. */
+const paletteAt=(index:number)=>{
+ const rows=LATIN_SOURCES.length,cols=GREEK_DESTINATIONS.length;
+ const n=((index%(rows*cols))+rows*cols)%(rows*cols);
+ return {row:n%rows,col:Math.floor(n/rows)};
+};
 export function rc02NextPalette(m:RCManifestation){
- const cols=GREEK_DESTINATIONS.length;
- const next=(m.row*cols+m.col+1)%(LATIN_SOURCES.length*cols);
- return {row:Math.floor(next/cols),col:next%cols};
+ return paletteAt(m.col*LATIN_SOURCES.length+m.row+1);
+}
+export function rc02SpawnPalette(seal:number){
+ return paletteAt(4*LATIN_SOURCES.length+2+seal-1);
 }
 function newPawn(seal:number):RCPawn{
- const table=RC02_INITIAL_NUMBERS.map(number=>({number,row:2,col:4}));
+ const table=RC02_INITIAL_NUMBERS.map(number=>({number,...rc02SpawnPalette(seal)}));
  return {seal,cellKey:RC02_CENTER,...table[0],manifestations:table};
 }
 export function initialRC02Game(fusionPlaytest=false):RC02Game{
  if(fusionPlaytest){
   // Explicit optional scenario, not a change to the standard first-period opening.
   const a=newPawn(1),d=newPawn(2);
+  // Only the two pre-positioned test pieces share a palette.
   return {pawns:[{...a,number:3,cellKey:"1,0"},
-   {...d,number:3,cellKey:"2,0"},newPawn(3)],tiles:[],moves:0,
+   {...d,number:3,row:a.row,col:a.col,cellKey:"2,0",manifestations:a.manifestations.map(manifestation)},newPawn(3)],
+   home:[],tiles:[],moves:0,
    lastAction:"Fusion playtest · drag #1 (form 3) onto #2 (same form and palette)."};
  }
- return {pawns:[newPawn(1)],tiles:[],moves:0,
+ return {pawns:[newPawn(1)],home:[],tiles:[],moves:0,
   lastAction:"Move Polytron #1 from the nucleus to a neighbouring cell."};
 }
 export const rc02TileAt=(game:RC02Game,key:string)=>game.tiles.find(t=>t.cellKey===key);
@@ -79,27 +89,32 @@ export const rc02PawnAt=(game:RC02Game,key:string)=>game.pawns.find(p=>p.cellKey
  * Fusion creates discoveries; harvesting an existing entry does not add a copy. */
 export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  const keys=new Set(board.cells.map(c=>c.key));
- if(!game.pawns.length||game.pawns.length>Math.min(keys.size,RC01_SEAL_COUNT)||
+ const all=[...game.pawns,...game.home];
+ if(!game.pawns.length||game.pawns.length>keys.size||all.length>RC01_SEAL_COUNT||
   new Set(game.pawns.map(p=>p.cellKey)).size!==game.pawns.length||
-  !rc02PawnAt(game,RC02_CENTER)||
+  game.pawns.some(p=>!keys.has(p.cellKey))||game.home.some(p=>p.cellKey!=="")||
+  (!rc02PawnAt(game,RC02_CENTER)&&all.length<RC01_SEAL_COUNT)||
   new Set(game.tiles.map(t=>t.cellKey)).size!==game.tiles.length||
   game.tiles.some(t=>!keys.has(t.cellKey)||t.cellKey===RC02_CENTER))
   return false;
- const ordered=[...game.pawns].sort((a,b)=>a.seal-b.seal);
- if(ordered.some((p,i)=>p.seal!==i+1||!keys.has(p.cellKey)||
+ const ordered=all.sort((a,b)=>a.seal-b.seal);
+ if(ordered.some((p,i)=>p.seal!==i+1||
   !p.manifestations.length||!p.manifestations.some(m=>same(m,p))||
   p.manifestations.some((m,j)=>!validManifestation(m)||(j>0&&compare(p.manifestations[j-1],m)>=0))))
   return false;
- const ready=ordered[ordered.length-1];
- if(ready.cellKey!==RC02_CENTER||ready.number!==1||ready.manifestations.length!==5||
-  ready.manifestations.some((m,i)=>m.number!==i+1||m.row!==2||m.col!==4))
-  return false;
+ const ready=rc02PawnAt(game,RC02_CENTER);
+ if(ready){
+  const palette=rc02SpawnPalette(ready.seal);
+  if(ready.seal!==ordered.length||ready.number!==1||ready.manifestations.length!==5||
+   ready.manifestations.some((m,i)=>m.number!==i+1||m.row!==palette.row||m.col!==palette.col))
+   return false;
+ }
  return game.tiles.every(validManifestation);
 }
 /** Empty/tiled destinations retain sowing/harvesting. Living destinations
  * require identical explicit manifestations (number AND palette).
- * Identities exchange cells; attacker advances one period, defender
- * regresses one (floor at period 1) and advances its palette.
+ * Attacker occupies the destination and advances one period. Defender
+ * moves to Home, regresses one (floor at period 1) and advances palette.
  * Both previous entries remain in their personal sets.
  * The nucleus is excluded from both sides of fusion so it stays a source. */
 export function assessRC02Move(game:RC02Game,source:string,target:string,board:RCBoard):RC02Assessment{
@@ -124,11 +139,13 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   const a={number:nextNumber,row:p.row,col:p.col};
   const d={number:dp===1?defender.number:defender.number-5,...rc02NextPalette(defender)};
   const attacker:RCPawn={...p,...a,cellKey:target,manifestations:addManifestation(p.manifestations,a)};
-  const defended:RCPawn={...defender,...d,cellKey:source,manifestations:addManifestation(defender.manifestations,d)};
-  const next:RC02Game={...game,pawns:game.pawns.map(q=>q.seal===p.seal?attacker:q.seal===defender.seal?defended:q),
+  const defended:RCPawn={...defender,...d,cellKey:"",manifestations:addManifestation(defender.manifestations,d)};
+  const next:RC02Game={...game,
+   pawns:game.pawns.filter(q=>q.seal!==defender.seal).map(q=>q.seal===p.seal?attacker:q),
+   home:[...game.home,defended],
    moves:game.moves+1,lastAction:"Fusion · G"+groupOf(p.number)+" · #"+p.seal+": "+p.number+" → "+a.number+
     " (+1 period) · #"+defender.seal+": "+defender.number+" → "+d.number+
-    (dp===1?" (period 1 floor) · ":" (−1 period) · ")+gradientPair(d.row,d.col).name};
+    (dp===1?" (period 1 floor) · ":" (−1 period) · ")+gradientPair(d.row,d.col).name+" → Home"};
   if(!validateRC02Game(next,board))return reject("Invalid fusion state.");
   return {allowed:true,reason:next.lastAction,next,deposited:null,recovered:null,fusion:{attacker,defender:defended}};
  }
@@ -146,12 +163,11 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
  const pawns=game.pawns.map(q=>q.seal===p.seal?
   {...p,...current,cellKey:target,manifestations:table}:q);
  if(from.nucleus){
-  const nextSeal=Math.max(...pawns.map(q=>q.seal))+1;
-  if(nextSeal>RC01_SEAL_COUNT)return reject("No further Polytron identities remain.");
-  pawns.push(newPawn(nextSeal));
+  const nextSeal=game.pawns.length+game.home.length+1;
+  if(nextSeal<=RC01_SEAL_COUNT)pawns.push(newPawn(nextSeal));
  }
  const next:RC02Game={
-  pawns,tiles,moves:game.moves+1,
+  pawns,home:game.home,tiles,moves:game.moves+1,
   lastAction:"Polytron #"+p.seal+" · "+
    (deposited?"Deposit "+deposited.number+" · ":"")+
    (recovered?"Recover "+recovered.number+(p.manifestations.some(m=>same(m,recovered))?" (already held)":"")+" · ":"")+

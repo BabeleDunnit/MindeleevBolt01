@@ -159,7 +159,7 @@ function createWorld(board:RCBoard,canvas:HTMLCanvasElement){
   idle:(dt:number)=>{
    if(!reducedMotion)idleAngle=(idleAngle+idleRate*dt)%(2*Math.PI);
    // Rotate only the visual child; root pose remains owned by Rapier and
-   // the swap animation. Tiles are not in the actors collection.
+   // capture flight. Tiles are not in the actors collection.
    for(const a of actors.values())a.model.spin.rotation.set(idleTilt,0,idleAngle,'ZYX');
   },
   actor:(seal:number)=>actors.get(seal)?.model,
@@ -194,12 +194,6 @@ export default function RC02ThreeBoard(props:Props){
  const gesture=useRef<{mid:RCPoint;distance:number}|null>(null);
  const suppress=useRef(false);
  const flightRef=useRef<RC01RapierFlight|null>(null);
- const swapRef=useRef<{
-  from:string;to:string;elapsed:number;
-  attacker:number;defender:number;
-  start:THREE.Vector3;end:THREE.Vector3;
-  aRotation:THREE.Quaternion;dRotation:THREE.Quaternion
- }|null>(null);
  const busy=useRef(false);
  const epoch=useRef(0);
  const [hint,setHint]=useState("");
@@ -226,26 +220,6 @@ export default function RC02ThreeBoard(props:Props){
    world.view.step(dt);
    if(!busy.current){world.sync(latest.current.game);world.idle(dt);}
    world.selected(latest.current.selected);
-   const swap=swapRef.current;
-   if(swap){
-    // Separate mirrored arcs avoid the RC01 capture-to-Home trajectory.
-    // The logical swap and both new geometries commit atomically on arrival.
-    swap.elapsed+=dt;
-    const t=Math.min(1,swap.elapsed/.58),u=t*t*(3-2*t);
-    const delta=swap.end.clone().sub(swap.start);
-    const side=new THREE.Vector3(-delta.y,delta.x,0).normalize()
-     .multiplyScalar(board.size*.29*Math.sin(Math.PI*u));
-    const a=swap.start.clone().lerp(swap.end,u).add(side);
-    const d=swap.end.clone().lerp(swap.start,u).sub(side);
-    a.z+=board.size*.14*Math.sin(Math.PI*u);
-    d.z+=board.size*.14*Math.sin(Math.PI*u);
-    world.pose({seal:swap.attacker,position:a,rotation:swap.aRotation});
-    world.pose({seal:swap.defender,position:d,rotation:swap.dRotation});
-    if(t>=1){
-     swapRef.current=null;latest.current.onCommit(swap.from,swap.to);
-     busy.current=false;latest.current.onBusy(false);
-    }
-   }
    const flight=flightRef.current;
    if(flight){
     acc+=dt;
@@ -253,6 +227,7 @@ export default function RC02ThreeBoard(props:Props){
      acc-=RC_RAPIER_FIXED_STEP;
      const frame=flight.step();
      world.pose(frame.attacker);
+     if(frame.victim)world.pose(frame.victim);
      for(const other of frame.bystanders)world.pose(other);
      if(frame.done){
       flightRef.current=null;flight.dispose();acc=0;
@@ -266,7 +241,7 @@ export default function RC02ThreeBoard(props:Props){
   world.sync(latest.current.game);raf=requestAnimationFrame(tick);
   return ()=>{
    ++epoch.current;cancelAnimationFrame(raf);
-   flightRef.current?.dispose();flightRef.current=null;swapRef.current=null;
+   flightRef.current?.dispose();flightRef.current=null;
    if(busy.current){busy.current=false;latest.current.onBusy(false);}
    world.dispose();worldRef.current=null;contacts.current.clear();press.current=null;
   };
@@ -344,22 +319,13 @@ export default function RC02ThreeBoard(props:Props){
   const ticket=epoch.current;
   const attacker=rc02PawnAt(g,active.key)!;
   const orientation=world.actor(attacker.seal)?.root.quaternion;
-  if(assessment.fusion){
-   const defender=rc02PawnAt(g,cell.key)!;
-   swapRef.current={
-    from:from.key,to:cell.key,elapsed:0,attacker:attacker.seal,defender:defender.seal,
-    start:rcScreenWorld(board,from,rcVisualPawnHeight(board)),
-    end:rcScreenWorld(board,cell,rcVisualPawnHeight(board)),
-    aRotation:orientation?.clone()??new THREE.Quaternion(),
-    dRotation:world.actor(defender.seal)?.root.quaternion.clone()??new THREE.Quaternion()
-   };
-   return;
-  }
-  const others=g.pawns.filter(p=>p.seal!==attacker.seal).map(p=>({
+  const victim=assessment.fusion?rc02PawnAt(g,cell.key)??null:null;
+  const victimRotation=victim?world.actor(victim.seal)?.root.quaternion.clone():undefined;
+  const others=g.pawns.filter(p=>p.seal!==attacker.seal&&p.seal!==victim?.seal).map(p=>({
    pawn:p,cell:board.cells.find(c=>c.key===p.cellKey)!,
    rotation:world.actor(p.seal)?.root.quaternion
   }));
-  void RC01RapierFlight.create({board,from,to:cell,attacker,victim:null,others,
+  void RC01RapierFlight.create({board,from,to:cell,attacker,victim,victimRotation,others,
    attackerRotation:orientation?{x:orientation.x,y:orientation.y,z:orientation.z,w:orientation.w}:undefined
   }).then(flight=>{
    if(epoch.current!==ticket){flight.dispose();return;}
