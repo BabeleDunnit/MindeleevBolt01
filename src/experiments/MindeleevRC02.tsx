@@ -148,7 +148,7 @@ export default function MindeleevRC02(){
        aria-label={"Home · "+game.home.length+" captured Polytrons"}>HOME {game.home.length}</button>
      </div>
     </div>
-    <p className="rc02-instruction">Drag one cell · fusion: identical form and palette.</p>
+    <p className="rc02-instruction">Drag one cell · fusion: same current number.</p>
    </div>
   </section>
   {homeOpen&&<div className="rc01-modal-layer">
@@ -236,7 +236,7 @@ export default function MindeleevRC02(){
     </section>}
     {cell.nucleus&&<p className="rc02-rule-note">The nucleus supplies the next identity with the next primary-first palette, until all 72 identities have entered. Fusion cannot involve the nucleus.</p>}
     {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Any Polytron can recover form {tile.number} from this neutral tile when the cell is free of living Polytrons.</p>}
-    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current number and palette. Attacker +1 period; defender −1 period (minimum 1), next primary-first palette, and Home.</p>}
+    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current Polytronic Number, regardless of palette. Attacker +1 period, palette unchanged; defender −1 period (minimum 1), next primary-first palette, and Home.</p>}
     {pawnSelected&&activePawn.manifestations.length===1&&<p className="rc02-rule-note">Last manifestation: no sowing onto empty cells. Recovery and compatible fusion remain possible.</p>}
    </section>
   </div>}

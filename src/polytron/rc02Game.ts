@@ -6,7 +6,7 @@ import {groupOf,periodOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=11;
+export const RC02_VERSION=12;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];home:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
@@ -74,11 +74,10 @@ export function initialRC02Game(fusionPlaytest=false):RC02Game{
  if(fusionPlaytest){
   // Explicit optional scenario, not a change to the standard first-period opening.
   const a=newPawn(1),d=newPawn(2);
-  // Only the two pre-positioned test pieces share a palette.
   return {pawns:[{...a,number:3,cellKey:"1,0"},
-   {...d,number:3,row:a.row,col:a.col,cellKey:"2,0",manifestations:a.manifestations.map(manifestation)},newPawn(3)],
+   {...d,number:3,cellKey:"2,0"},newPawn(3)],
    home:[],tiles:[],moves:0,
-   lastAction:"Fusion playtest · drag #1 (form 3) onto #2 (same form and palette)."};
+   lastAction:"Fusion playtest · drag #1 (form 3) onto #2 (same number, different palette)."};
  }
  return {pawns:[newPawn(1)],home:[],tiles:[],moves:0,
   lastAction:"Move Polytron #1 from the nucleus to a neighbouring cell."};
@@ -112,7 +111,7 @@ export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  return game.tiles.every(validManifestation);
 }
 /** Empty/tiled destinations retain sowing/harvesting. Living destinations
- * require identical explicit manifestations (number AND palette).
+ * require equal explicit Polytronic Numbers, regardless of palette.
  * Attacker occupies the destination and advances one period. Defender
  * moves to Home, regresses one (floor at period 1) and advances palette.
  * Both previous entries remain in their personal sets.
@@ -129,10 +128,8 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
  const defender=rc02PawnAt(game,target);
  if(defender){
   if(from.nucleus)return reject("Move out of the nucleus before a fusion.");
-  if(!same(p,defender))
-   return reject(p.number!==defender.number?
-    "Fusion requires the same current Polytronic Number.":
-    "Fusion requires the same current palette.");
+  if(p.number!==defender.number)
+   return reject("Fusion requires the same current Polytronic Number.");
   const dp=periodOf(defender.number);
   const nextNumber=p.number+5;
   if(!Number.isSafeInteger(nextNumber))return reject("Polytronic number exceeds the safe integer range.");

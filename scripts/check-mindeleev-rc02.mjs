@@ -75,7 +75,20 @@ try{
  game=rc.initialRC02Game();
  move(1,"1,0");move(2,"0,1");
  assert.equal(pawn(1).number,2);assert.equal(pawn(2).number,2);
- assert.equal(rc.moveRC02Pawn(game,"1,0","0,1",board),null,"Distinct palettes block opening fusion");
+ assert.notEqual(rc.rc02ManifestationKey(pawn(1)),rc.rc02ManifestationKey(pawn(2)));
+ const opening=game,firstFusion=move(1,"0,1");
+ assert(firstFusion.fusion,"Same current number permits capture across different palettes");
+ assert.equal(pawn(1).number,7);
+ assert.deepEqual({row:pawn(1).row,col:pawn(1).col},rc.rc02SpawnPalette(1));
+ assert.equal(pawn(2).number,2);
+ assert.deepEqual({row:pawn(2).row,col:pawn(2).col},rc.rc02NextPalette(rc.rc02SpawnPalette(2)));
+ assert.equal(game.home[0].seal,2);
+ assert.equal(pawn(2).cellKey,"");
+ assert.deepEqual(game.tiles,opening.tiles);
+ assert.equal(rc.rc02PawnAt(game,"0,0").seal,3);
+ move(3,"-1,0");
+ assert.equal(rc.rc02PawnAt(game,"0,0").seal,4,"Captured Seals do not recycle identities");
+ assert.deepEqual({row:pawn(4).row,col:pawn(4).col},rc.rc02SpawnPalette(4));
  // The optional quick playtest matches the exact same rule.
  game=rc.initialRC02Game(true);
  assert(rc.validateRC02Game(game,board));
@@ -87,7 +100,7 @@ try{
  assert(!rc.rc02PawnAt(game,"1,0"));assert(!game.pawns.some(p=>p.seal===2));
  assert.equal(rc.moveRC02Pawn(game,"","1,0",board),null);
  assert.equal(pawn(1).number,8);assert.equal(pawn(2).number,3);
- assert.equal(pawn(1).col,4);assert.equal(pawn(2).col,4);assert.equal(pawn(2).row,3);
+ assert.equal(pawn(1).col,4);assert.equal(pawn(2).col,4);assert.equal(pawn(2).row,4);
  assert.deepEqual(game.tiles,before.tiles,"Fusion leaves underlying tiles unchanged");
  assert.deepEqual(forms(1),[1,2,3,4,5,8]);
  assert.deepEqual(forms(2),[1,2,3,3,4,5]);
@@ -109,11 +122,20 @@ try{
    assert.equal(pawn(1).manifestations.length,2);
    assert.equal(pawn(2).manifestations.length,2);
   }
-  for(const [a,d] of [[m(g),m(g+5)],[m(g),m(g+10)],
-   [m(g),m(g%5+1)],[m(g),m(g,2,5)],[m(g),m(g,3,4)]]){
+  for(const [a,d] of [[m(g),m(g+5)],[m(g),m(g+10)],[m(g),m(g%5+1)]]){
    game=fixture(a,d);
    assert.equal(rc.moveRC02Pawn(game,"1,0","2,0",board),null,
-    "Different numbers OR palettes cannot fuse");
+    "Different current numbers cannot fuse");
+  }
+  for(const n of [g,g+5,g+10]){
+   for(const [a,d] of [[m(n),m(n,2,5)],[m(n),m(n,3,4)],[m(n,0,1),m(n,11,11)]]){
+    game=fixture(a,d);
+    assert(move(1,"2,0").fusion,"Matching number permits fusion regardless of palette");
+    assert.equal(pawn(1).number,n+5);
+    assert.deepEqual({row:pawn(1).row,col:pawn(1).col},{row:a.row,col:a.col});
+    assert.equal(pawn(2).number,n>5?n-5:n);
+    assert.deepEqual({row:pawn(2).row,col:pawn(2).col},rc.rc02NextPalette(d));
+   }
   }
  }
  game=fixture(m(8,2,11),m(8,2,11),[m(8,2,11),m(13,2,11)],[m(3,3,11),m(8,2,11)]);
@@ -140,7 +162,7 @@ try{
     const d=rc.rc02PawnAt(g,c.key),tile=rc.rc02TileAt(g,c.key);
     const a=rc.assessRC02Move(g,source.key,c.key,board);
     if(old.rcRing(source.q-c.q,source.r-c.r)!==1||c.nucleus||(source.nucleus&&d)||
-     (d&&rc.rc02ManifestationKey(p)!==rc.rc02ManifestationKey(d))||
+     (d&&p.number!==d.number)||
      (!d&&!tile&&p.manifestations.length===1))assert(!a.allowed);
     if(!a.allowed)continue;
     checked++;
@@ -153,7 +175,7 @@ try{
      assert.equal(defended.cellKey,"");
      assert(!rc.rc02PawnAt(a.next,source.key));
      assert(!a.next.pawns.some(q=>q.seal===d.seal));
-     assert.equal(rc.rc02ManifestationKey(p),rc.rc02ManifestationKey(d));
+     assert.equal(p.number,d.number);
      assert.equal(moved.number,p.number+5);
      assert.equal(defended.number,d.number>5?d.number-5:d.number);
      assert.deepEqual({row:defended.row,col:defended.col},rc.rc02NextPalette(d));
@@ -209,6 +231,7 @@ try{
  assert(ui.includes('{selectedPawn&&<strong>Polytron: #{selectedPawn.seal} - {pawnName(selectedPawn)}, N: {selectedPawn.number}</strong>}')&&
   ui.includes('{tile&&<strong>Tile: N: {tile.number}</strong>}')&&
   ui.includes('{!selectedPawn&&!tile&&<strong>Empty cell</strong>}'));
+ assert(ui.includes("fusion: same current number")&&ui.includes("regardless of palette"));
  const css=await readFile("src/experiments/MindeleevRC02.css","utf8");
  assert(css.includes("position:sticky;top:0")&&css.includes("min-height:62px"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
@@ -216,5 +239,5 @@ try{
   scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&!scene.includes("swapRef")&&scene.includes("if(frame.victim)world.pose(frame.victim)")&&scene.includes("attacker,victim,victimRotation,others")&&scene.includes("model.root.rotation.z=rc02TileAngle(cell)")&&
   scene.includes("world.idle(dt)")&&scene.includes("a.model.spin.rotation.set")&&scene.includes("prefers-reduced-motion"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
-  "legal transitions; unique palette-aware sets, neutral harvesting, identical-manifestation fusion, period floor, capture to Home, primary-first source replenishment and last-form protection.");
+  "legal transitions; unique palette-aware sets, neutral harvesting, same-number fusion across palettes, period floor, capture to Home, primary-first source replenishment and last-form protection.");
 }finally{await rm(dir,{recursive:true,force:true});}
