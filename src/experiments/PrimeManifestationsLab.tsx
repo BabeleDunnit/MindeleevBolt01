@@ -19,7 +19,7 @@ export default function PrimeManifestationsLab(){
  const [entries,setEntries]=useState<Record<number,PeriodicEntry>>({});
  const [generatedRows,setGeneratedRows]=useState(0);
  const [error,setError]=useState("");
- const gradient=useMemo(()=>({pair:gradientPair(2,4),order:"contrast" as const}),[]);
+ const gradient=useMemo(()=>({pair:gradientPair(2,4),order:"linear" as const}),[]);
  useEffect(()=>{
   let worker:Worker;
   try{

@@ -53,7 +53,7 @@ function MiniStat({label,value,kind}:{label:string;value:string|number;kind?:str
 }
 export default function MindeleevLifeLab(){
  const [row,setRow]=useState(2),[col,setCol]=useState(4);
- const [order,setOrder]=useState<GradientOrder>("contrast");
+ const [order,setOrder]=useState<GradientOrder>("linear");
  const [preset,setPreset]=useState<LifePreset>("nucleus");
  const pair=gradientPair(row,col);
  const distance=perceptualDistance(pair.primary.hex,pair.secondary.hex);

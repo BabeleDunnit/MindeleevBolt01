@@ -39,7 +39,7 @@ const SYMMETRY_LABELS:Record<KaleidoSymmetry,string>={
  * same build number so stale browser sessions are immediately recognizable.
  * This is independent of the Review archive DATA schema version.
  */
-export const KALEIDOSCOPE_LAB_BUILD_VERSION=6;
+export const KALEIDOSCOPE_LAB_BUILD_VERSION=7;
 const BASE=import.meta.env.BASE_URL;
 const DEFAULT_PARAMS:KaleidoParams={
  radius:2,family:"metatron",symmetry:"D6",seed:137,generation:0
@@ -208,7 +208,7 @@ export default function KaleidoscopeLab(){
  const lastMutation=history[history.length-1]??null;
  return <main className="kaleido-app">
   <SharedPeriodic3D palette={0} rotate={mode==="explorer"&&rotateExplorer}
-   gradient={{pair:gradientPair(2,4),order:"contrast"}}/>
+   gradient={{pair:gradientPair(2,4),order:"linear"}}/>
   <header className="kaleido-header">
    <div>
     <p className="kaleido-eyebrow">MINDELEEV · LABORATORIO GENERATIVO</p>

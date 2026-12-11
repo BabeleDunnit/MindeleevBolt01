@@ -3,7 +3,8 @@ import * as THREE from "three";
 import {polytronGeometry} from "@/polytron/polytron";
 import {PALETTES} from "@/polytron/palettes";
 import {PALETTE_SETS} from "@/components/HexWorld";
-import {SEEDS,OPERATORS} from "@/polytron/mapping";
+import {SEEDS} from "@/polytron/mapping";
+import {PERIODIC_OPERATORS as OPERATORS} from "@/polytron/politronicNumber";
 import {dnaFromPolitronNumber,politronNumberFromDNA,
  rowIndexToOps} from "@/polytron/politronicNumber";
 import {MAX_CATALOG_ROWS,type PeriodicEntry} from "@/polytron/periodicCatalog";
@@ -152,7 +153,7 @@ export function SharedPeriodic3D({palette,rotate,gradient}:{palette:number;rotat
     const tileGradient=hasTilePalette&&Number.isInteger(colorRow)&&
      Number.isInteger(colorCol)&&colorRow>=0&&colorRow<12&&
      colorCol>=0&&colorCol<12?
-     {pair:gradientPair(colorRow,colorCol),order:"contrast" as const}:gradient;
+     {pair:gradientPair(colorRow,colorCol),order:"linear" as const}:gradient;
     // Use the full target size for projection, even if its visible scissor
     // is clipped at the canvas edge. Clipping the *viewport* instead would
     // squash a partially visible Polytron during vertical scrolling.
@@ -362,7 +363,7 @@ export default function PolytronPeriodicLab(){
  });
  const [gradientRow,setGradientRow]=useState(2);
  const [gradientCol,setGradientCol]=useState(4);
- const [gradientOrder,setGradientOrder]=useState<GradientOrder>("contrast");
+ const [gradientOrder,setGradientOrder]=useState<GradientOrder>("linear");
  const [rotate,setRotate]=useState(true);
  const [showEquivalent,setShowEquivalent]=useState(true);
  const [showSpectrum,setShowSpectrum]=useState(false);
