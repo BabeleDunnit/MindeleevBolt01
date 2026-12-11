@@ -49,7 +49,7 @@ jobs:
       # Keep the historical laboratory branch untouched.
       - uses: actions/checkout@v4
         with:
-          ref: 09ea7791cb70479328d625a797ba9cb72e716abf
+          ref: 70996d4e530dd4de8423f85e2a47e210b97524d5
           path: published-labs
       - name: Build laboratory release v007 with shared A–Linear standard
         working-directory: published-labs
