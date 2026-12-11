@@ -51,7 +51,7 @@ function maybeExpensive(ops:string,seed:BaseSeed):boolean{
  return false;
 }
 export class PeriodicCatalog{
- constructor(private readonly order:EnumerationOrder="classic"){}
+ constructor(private readonly order:EnumerationOrder="linear"){}
  readonly entries:PeriodicEntry[]=[];
  private shapes=new Map<string,RecordedShape[]>();
  private incompleteCount=0;

@@ -45,16 +45,18 @@ jobs:
           grep -r -q 'RELEASE CANDIDATE 02' dist/assets/
           mkdir -p "$RUNNER_TEMP/rc02"
           cp -a dist/. "$RUNNER_TEMP/rc02/"
-      # Preserve the last successfully published laboratory v006 at the
-      # root and all old URLs, including RC01. Do NOT alter its branch.
+      # Publish the integrated laboratory v007 with the same canonical codec.
+      # Keep the historical laboratory branch untouched.
       - uses: actions/checkout@v4
         with:
-          ref: 8c4bd5d284b6d09f7c4c84bde92956ca0a307433
+          ref: 09ea7791cb70479328d625a797ba9cb72e716abf
           path: published-labs
-      - name: Rebuild the already verified laboratory release v006
+      - name: Build laboratory release v007 with shared A–Linear standard
         working-directory: published-labs
         run: |
           npm ci
+          cmp src/polytron/politronicNumber.ts ../src/polytron/politronicNumber.ts
+          npm run typecheck
           node scripts/build-phenotype-atlas.mjs
           npm run build
           test -f dist/index.html

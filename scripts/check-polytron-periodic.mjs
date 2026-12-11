@@ -23,14 +23,15 @@ try{
   load("src/polytron/polytron.ts","geometry"),
   load("src/polyhedronisme/polyhedronisme.ts","conway")
  ]);
- assert.deepEqual([...num.PERIODIC_OPERATORS],[...prior.OPERATORS]);
+ assert.deepEqual([...num.PERIODIC_OPERATORS],"t e p k g x c b s d a r w q n l u o m j".split(" "));
+ assert.deepEqual([...num.PERIODIC_OPERATORS].sort(),[...prior.OPERATORS].sort());
  assert.deepEqual([...num.PERIODIC_SEEDS],["T","C","O","D","I"]);
  for(let n=1;n<=10000;n++){
   const dna=num.dnaFromPolitronNumber(n);
   assert.equal(num.politronNumberFromDNA(dna),BigInt(n),"roundtrip "+n);
   assert(!/\d/.test(dna),"DNA must be palette-free");
  }
- const alpha=prior.OPERATORS;
+ const alpha=num.PERIODIC_OPERATORS;
  const expected=["T","C","O","D","I",...["T","C","O","D","I"].map(seed=>alpha[0]+seed),
   ...["T","C","O","D","I"].map(seed=>alpha[1]+seed)];
  expected.forEach((dna,i)=>assert.equal(num.dnaFromPolitronNumber(i+1),dna));
@@ -45,8 +46,8 @@ try{
  }
  assert.throws(()=>num.dnaFromPolitronNumber(0));
  const table=new cat.PeriodicCatalog();
- table.appendRows(3);
- assert.equal(table.entries.length,15);
+ table.appendRows(21);
+ assert.equal(table.entries.length,105);
  for(let i=0;i<table.entries.length;i++){
   const e=table.entries[i];
   assert.equal(e.number,i+1);
@@ -65,7 +66,7 @@ try{
  assert(dO.equivalents.includes(2),"Dual octahedron must point to previous cube #2");
  const before=table.entries.map(e=>({number:e.number,dna:e.dna}));
  table.appendRows(1);
- assert.deepEqual(table.entries.slice(0,15).map(e=>({number:e.number,dna:e.dna})),before);
+ assert.deepEqual(table.entries.slice(0,before.length).map(e=>({number:e.number,dna:e.dna})),before);
  // Validate every cell in the default 100 periods, including entries whose
  // geometries cannot be rendered. Numeric energy is shared with Life logic.
  for(let n=1;n<=500;n++){
@@ -210,7 +211,8 @@ try{
  // duO (#168) exposed the privileged-diagonal defect in the old 3D fan.
  // The canonical mesher must use centroid triangles for every 3D renderer,
  // independently of face starting index or winding.
- assert.equal(num.dnaFromPolitronNumber(168),"duO");
+ assert.equal(num.dnaFromPolitronNumber(num.politronNumberFromDNA("duO")),"duO");
+ assert.equal(num.dnaFromPolitronNumber(168,num.LEGACY_PERIODIC_OPERATORS),"duO");
  const duO=geometry.dnaToPoly("duO");
  const edgeIncidence=new Map();
  for(const face of duO.faces){

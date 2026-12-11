@@ -3,7 +3,8 @@ import * as THREE from "three";
 import {polytronGeometry} from "@/polytron/polytron";
 import {PALETTES} from "@/polytron/palettes";
 import {PALETTE_SETS} from "@/components/HexWorld";
-import {SEEDS,OPERATORS} from "@/polytron/mapping";
+import {SEEDS} from "@/polytron/mapping";
+import {PERIODIC_OPERATORS as OPERATORS} from "@/polytron/politronicNumber";
 import {ENUMERATION_ORDERS,ENUMERATION_LABELS,ENUMERATION_LAB_VERSION,enumerationOps,enumerationDNA,enumerationNumber,type EnumerationOrder} from "@/polytron/enumerationLab";
 import {MAX_CATALOG_ROWS,type PeriodicEntry} from "@/polytron/periodicCatalog";
 import {faceColorUsage} from "@/polytron/faceColorUsage";
@@ -298,10 +299,10 @@ export default function PolytronPeriodicLab(){
  const [workerError,setWorkerError]=useState("");
  const [labOpen,setLabOpen]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("enumeration")==="lab");
  const [order,setOrder]=useState<EnumerationOrder>(()=>{
-  if(typeof window==="undefined")return "classic";
+  if(typeof window==="undefined")return "linear";
   const q=new URLSearchParams(window.location.search);
   const requested=q.get("order") as EnumerationOrder;
-  return q.get("enumeration")==="lab"&&ENUMERATION_ORDERS.includes(requested)?requested:"classic";
+  return q.get("enumeration")==="lab"&&ENUMERATION_ORDERS.includes(requested)?requested:"linear";
  });
  const [rows,setRows]=useState(100);
  const [rowInput,setRowInput]=useState("100");
@@ -317,7 +318,7 @@ export default function PolytronPeriodicLab(){
  });
  const [gradientRow,setGradientRow]=useState(2);
  const [gradientCol,setGradientCol]=useState(labOpen?8:4);
- const [gradientOrder,setGradientOrder]=useState<GradientOrder>("contrast");
+ const [gradientOrder,setGradientOrder]=useState<GradientOrder>("linear");
  const [rotate,setRotate]=useState(true);
  const [showEquivalent,setShowEquivalent]=useState(true);
  const [showSpectrum,setShowSpectrum]=useState(false);
@@ -402,8 +403,8 @@ export default function PolytronPeriodicLab(){
   setLabOpen(next);
   // Keep the requested catalog extent when entering or leaving the lab.
   // Switching order also preserves rows and the comparison window.
-  setPaletteMode("chromatica");setGradientRow(2);setGradientCol(next?8:4);setGradientOrder("contrast");
-  if(!next)selectOrder("classic");
+  setPaletteMode("chromatica");setGradientRow(2);setGradientCol(next?8:4);setGradientOrder("linear");
+  if(!next)selectOrder("linear");
  };
  const comparisonSize=25;
  const comparisonPages=Math.max(1,Math.ceil(rows/comparisonSize));
@@ -465,7 +466,7 @@ export default function PolytronPeriodicLab(){
     Periodic Table of Polytrons
    </h1>
    <p style={{maxWidth:880,color:soft,fontSize:14,lineHeight:1.6,marginTop:0}}>
-    {labOpen?"Compare alternative reversible Conway enumerations. Experimental numbers are local to the lab and do not change the game.":"Five fundamental polyhedra and Conway operator sequences ordered by increasing length."}
+    {labOpen?"Compare alternative reversible Conway enumerations. A · Linear is the game standard; other orders are local comparisons.":"Five fundamental polyhedra and Conway operator sequences ordered by increasing length."}
     Every Polytronic Number identifies a geometric recipe, never a color palette.
     Geometric equivalences are verified even when ShapeDNA v2 spectra are unavailable.
     Enumeration runs in a worker in Polytronic Number order without blocking the 3D scene.
@@ -542,7 +543,7 @@ export default function PolytronPeriodicLab(){
      </table>
     </div>
     <p style={{fontSize:11,color:soft,margin:0}}>Statistics update as the worker generates the selected range. Multi-class percentages use classified forms only; incomplete geometries are reported separately.</p>
-    <p style={{fontSize:11,color:soft,margin:0}}>These are geometric face classes, not an aesthetic score. A different recipe can have equivalent geometry. The game still uses the canonical order.</p>
+    <p style={{fontSize:11,color:soft,margin:0}}>These are geometric face classes, not an aesthetic score. A different recipe can have equivalent geometry. The game uses A · Linear.</p>
    </section>}
    <div style={{display:"flex",gap:15,flexWrap:"wrap",alignItems:"end"}}>
     <label style={{display:"grid",gap:5,color:soft,fontSize:12}}>
@@ -706,7 +707,7 @@ export default function PolytronPeriodicLab(){
     Each geometry receives one RGB sample per face class, without modulo
     color reuse or changes to its DNA. The original mode instead uses
     traditional cyclic color palettes.</p>
-   <p>{labOpen?<>Enumeration Lab: {ENUMERATION_LABELS[order]}. Linear uses a permuted operator alphabet; Chromatic and Hybrid use curated initial words followed by canonical shortlex, skipping those already enumerated. The experimental mapping is reversible, but the game mapping is unchanged.</>:<>Conway ordering: <code>{OPERATORS.join(" ")}</code>. The empty operator sequence
+   <p>{labOpen?<>Enumeration Lab: {ENUMERATION_LABELS[order]}. A · Linear is the canonical alphabet; Classic is the former order. Chromatic and Hybrid retain their curated initial words followed by the former shortlex, skipping those already enumerated.</>:<>Conway ordering: <code>{OPERATORS.join(" ")}</code>. The empty operator sequence
     comes first, followed by all sequences of length 1, 2, 3, and so on,
     in base {OPERATORS.length}.</>} Operations are composed in conventional
     Polyhedronisme order (applied right to left). A Polytronic Number is

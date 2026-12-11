@@ -23,7 +23,7 @@ export const rcVisualPawnHeight=(board:RCBoard)=>
  */
 export function makeRC3DPolytron(pawn:RCPawn,radius:number){
  const geo=polytronGeometry(pawnDNA(pawn),undefined,{
-  pair:pawnPalette(pawn),order:"contrast"
+  pair:pawnPalette(pawn),order:"linear"
  });
  geo.solid.computeBoundingSphere();
  const sphere=geo.solid.boundingSphere;

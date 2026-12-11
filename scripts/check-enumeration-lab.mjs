@@ -31,7 +31,8 @@ try{
    const dna=lab.enumerationDNA(order,n);
    assert.equal(lab.enumerationNumber(order,dna),BigInt(n));
    assert(!seen.has(dna));seen.add(dna);
-   if(order==="classic")assert.equal(dna,canonical.dnaFromPolitronNumber(n));
+   if(order==="linear")assert.equal(dna,canonical.dnaFromPolitronNumber(n));
+   if(order==="classic")assert.equal(dna,canonical.dnaFromPolitronNumber(n,canonical.LEGACY_PERIODIC_OPERATORS));
   }
   for(const n of [1n,90071992547409931234567890n]){
    assert.equal(lab.enumerationNumber(order,lab.enumerationDNA(order,n)),n);
@@ -72,7 +73,9 @@ try{
   console.log("ENUMERATION_100",order,JSON.stringify(bands));
  }
  // Fresh catalog defaults to canonical; game codec is not replaced.
- assert.equal(new catalog.PeriodicCatalog().appendRows(2)[6].dna,"dC");
+ assert.equal(new catalog.PeriodicCatalog().appendRows(2)[6].dna,"tC");
+ assert.equal(new catalog.PeriodicCatalog("classic").appendRows(2)[6].dna,"dC");
+ assert.equal(canonical.dnaFromPolitronNumber(7),"tC");
  const markup=renderToString(React.createElement(ui.default));
  assert(markup.includes("Open Enumeration Lab")&&markup.includes("Periodic Table of Polytrons"));
  const src=await readFile("src/experiments/PolytronPeriodicLab.tsx","utf8");
