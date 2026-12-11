@@ -2,11 +2,11 @@ import {makeRCBoard,rcRing,rcRingCells,rcAxial,rcKey,rcCellCoordinates,type RCBo
  from "@/polytron/rc01Board";
 import {RC01_SEAL_COUNT,type RCPawn,type RCManifestation} from "@/polytron/rc01Game";
 import {LATIN_SOURCES,GREEK_DESTINATIONS,gradientPair} from "@/polytron/gradientPalettes";
-import {groupOf,periodOf} from "@/polytron/mindeleevLife";
+import {groupOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=13;
+export const RC02_VERSION=14;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];home:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
@@ -54,7 +54,7 @@ const validManifestation=(m:RCManifestation)=>Number.isSafeInteger(m.number)&&m.
  Number.isInteger(m.row)&&m.row>=0&&m.row<LATIN_SOURCES.length&&
  Number.isInteger(m.col)&&m.col>=0&&m.col<GREEK_DESTINATIONS.length;
 /** RC02 column-major enumeration: primary varies fastest, then secondary.
- * Used for captured defenders; newborn Seals use the diagonal instead. */
+ * Retained for palette enumeration research; captures no longer increment it. */
 const paletteAt=(index:number)=>{
  const rows=LATIN_SOURCES.length,cols=GREEK_DESTINATIONS.length;
  const n=((index%(rows*cols))+rows*cols)%(rows*cols);
@@ -119,8 +119,8 @@ export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  * require equal explicit Polytronic Numbers, regardless of palette.
  * Attacker occupies the destination, advances one period, and combines
  * its own primary with the defender's pre-capture secondary. Defender
- * moves to Home, regresses one (floor at period 1) and advances palette.
- * Both previous entries remain in their personal sets.
+ * moves to Home unchanged, including its entire personal table.
+ * The attacker retains its previous entries.
  * The nucleus is excluded from both sides of fusion so it stays a source. */
 export function assessRC02Move(game:RC02Game,source:string,target:string,board:RCBoard):RC02Assessment{
  const reject=(reason:string):RC02Assessment=>
@@ -136,19 +136,17 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   if(from.nucleus)return reject("Move out of the nucleus before a fusion.");
   if(p.number!==defender.number)
    return reject("Fusion requires the same current Polytronic Number.");
-  const dp=periodOf(defender.number);
   const nextNumber=p.number+5;
   if(!Number.isSafeInteger(nextNumber))return reject("Polytronic number exceeds the safe integer range.");
   const a={number:nextNumber,row:p.row,col:defender.col};
-  const d={number:dp===1?defender.number:defender.number-5,...rc02NextPalette(defender)};
   const attacker:RCPawn={...p,...a,cellKey:target,manifestations:addManifestation(p.manifestations,a)};
-  const defended:RCPawn={...defender,...d,cellKey:"",manifestations:addManifestation(defender.manifestations,d)};
+  const defended:RCPawn={...defender,cellKey:""};
   const next:RC02Game={...game,
    pawns:game.pawns.filter(q=>q.seal!==defender.seal).map(q=>q.seal===p.seal?attacker:q),
    home:[...game.home,defended],
    moves:game.moves+1,lastAction:"Fusion · G"+groupOf(p.number)+" · #"+p.seal+": "+p.number+" → "+a.number+
-    " (+1 period) · "+gradientPair(a.row,a.col).name+" · #"+defender.seal+": "+defender.number+" → "+d.number+
-    (dp===1?" (period 1 floor) · ":" (−1 period) · ")+gradientPair(d.row,d.col).name+" → Home"};
+    " (+1 period) · "+gradientPair(a.row,a.col).name+" · #"+defender.seal+": "+defender.number+
+    " · "+gradientPair(defender.row,defender.col).name+" → Home (unchanged)"};
   if(!validateRC02Game(next,board))return reject("Invalid fusion state.");
   return {allowed:true,reason:next.lastAction,next,deposited:null,recovered:null,fusion:{attacker,defender:defended}};
  }

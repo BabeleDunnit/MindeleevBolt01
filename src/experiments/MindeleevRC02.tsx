@@ -236,7 +236,7 @@ export default function MindeleevRC02(){
     </section>}
     {cell.nucleus&&<p className="rc02-rule-note">The nucleus cycles through the 12 diagonal palettes, matching primary and secondary color families, until all 72 identities have entered. Fusion cannot involve the nucleus.</p>}
     {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Any Polytron can recover form {tile.number} from this neutral tile when the cell is free of living Polytrons.</p>}
-    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current Polytronic Number, regardless of palette. Attacker +1 period, its own primary and the defender's secondary; defender −1 period (minimum 1), next primary-first palette, and Home.</p>}
+    {pawnSelected&&<p className="rc02-rule-note">Fusion: same current Polytronic Number, regardless of palette. Attacker +1 period, its own primary and the defender's secondary; defender returns to Home unchanged.</p>}
     {pawnSelected&&activePawn.manifestations.length===1&&<p className="rc02-rule-note">Last manifestation: no sowing onto empty cells. Recovery and compatible fusion remain possible.</p>}
    </section>
   </div>}
