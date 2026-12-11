@@ -29,6 +29,8 @@ jobs:
         run: npm run typecheck
       - name: RC02 rules, reachable states and mobile UI
         run: node scripts/check-mindeleev-rc02.mjs
+      - name: Enumeration Lab reversible orders and geometry
+        run: node scripts/check-enumeration-lab.mjs
       - name: Preserve RC01 board, touch and physics regressions
         run: node scripts/check-mindeleev-rc01.mjs
       - name: Build RC02 into its separate public directory
@@ -64,7 +66,7 @@ jobs:
           from pathlib import Path
           p = Path(os.environ["RUNNER_TEMP"]) / "site" / "index.html"
           s = p.read_text()
-          script = """<script>if(new URLSearchParams(location.search).get('experiment')==='mindeleev-rc02'){location.replace(new URL('./rc02/'+location.search+location.hash,location.href));}</script>"""
+          script = """<script>if(['mindeleev-rc02','polytron-periodic'].includes(new URLSearchParams(location.search).get('experiment'))){location.replace(new URL('./rc02/'+location.search+location.hash,location.href));}</script>"""
           assert "</head>" in s
           p.write_text(s.replace("</head>",script+"</head>",1))
           PY

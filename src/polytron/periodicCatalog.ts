@@ -14,7 +14,8 @@ import {generatePoly} from "@/polyhedronisme/polyhedronisme";
 import {surfaceShapeDNA,type SurfaceSpectrum} from "@/experiments/surfaceShapeDNA";
 import {geometryFingerprint,plausibleSameGeometry,fullGeometrySignature,
  sameFullGeometry,type GeometryFingerprint,type FullGeometrySignature} from "@/polytron/geometryEquivalence";
-import {periodicRow,type BaseSeed} from "@/polytron/politronicNumber";
+import {type BaseSeed} from "@/polytron/politronicNumber";
+import {enumerationRow,type EnumerationOrder} from "@/polytron/enumerationLab";
 import {polyFaceClasses} from "@/polytron/faceColorUsage";
 
 export const MAX_SHAPE_VERTICES=80;
@@ -50,6 +51,7 @@ function maybeExpensive(ops:string,seed:BaseSeed):boolean{
  return false;
 }
 export class PeriodicCatalog{
+ constructor(private readonly order:EnumerationOrder="classic"){}
  readonly entries:PeriodicEntry[]=[];
  private shapes=new Map<string,RecordedShape[]>();
  private incompleteCount=0;
@@ -66,11 +68,11 @@ export class PeriodicCatalog{
   }
   return signature;
  }
- /** Always append exactly five cells in canonical row order. */
+ /** Append exactly five cells in the selected reversible row order. */
  appendRow():PeriodicEntry[]{
   if(this.entries.length>=MAX_CATALOG_ROWS*5)return [];
   const row=this.entries.length/5;
-  const result=periodicRow(row).map((item,col)=>{
+  const result=enumerationRow(this.order,row).map((item,col)=>{
    const number=Number(item.number);
    const base:PeriodicEntry={number,row,col,seed:item.seed,ops:item.ops,
     dna:item.dna,equivalents:[],status:"ready",renderable:true,

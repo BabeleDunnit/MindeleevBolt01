@@ -4,8 +4,7 @@ import {polytronGeometry} from "@/polytron/polytron";
 import {PALETTES} from "@/polytron/palettes";
 import {PALETTE_SETS} from "@/components/HexWorld";
 import {SEEDS,OPERATORS} from "@/polytron/mapping";
-import {dnaFromPolitronNumber,politronNumberFromDNA,
- rowIndexToOps} from "@/polytron/politronicNumber";
+import {ENUMERATION_ORDERS,ENUMERATION_LABELS,ENUMERATION_LAB_VERSION,enumerationOps,enumerationDNA,enumerationNumber,type EnumerationOrder} from "@/polytron/enumerationLab";
 import {MAX_CATALOG_ROWS,type PeriodicEntry} from "@/polytron/periodicCatalog";
 import {faceColorUsage} from "@/polytron/faceColorUsage";
 import {gradientFaceUsage,type GradientSelection,type GradientOrder} from "@/polytron/gradientFacePalette";
@@ -194,8 +193,8 @@ function SharedPeriodic3D({palette,rotate,gradient}:{palette:number;rotate:boole
  }}/>;
 }
 
-export function PeriodicCell({entry,showSpectrum,showEquivalent,palette,gradient}:{entry:PeriodicEntry;
- showSpectrum:boolean;showEquivalent:boolean;palette:number;gradient?:GradientSelection}){
+export function PeriodicCell({entry,showSpectrum,showEquivalent,palette,gradient,experimental=false}:{entry:PeriodicEntry;
+ showSpectrum:boolean;showEquivalent:boolean;palette:number;gradient?:GradientSelection;experimental?:boolean}){
  // Use the same canonical calculation as Mindeleev Life, with Chromatica fixed at 0.
  const energy=intrinsicEnergy(entry.number,0);
  const usage=entry.faceClassIds?(gradient?
@@ -271,6 +270,7 @@ export function PeriodicCell({entry,showSpectrum,showEquivalent,palette,gradient
       border:"1px solid #ffffff30",background:color}}/>)}
     {swatches.length>24&&<span style={{fontSize:9,color:soft}}>+{swatches.length-24}</span>}
    </div>}
+   {experimental&&<div style={{fontSize:11,color:soft}}>Faces: {entry.faces??"—"} · Vertices: {entry.vertices??"—"}</div>}
    {showEquivalent&&<div style={{fontSize:11,color:entry.equivalents.length?mint:soft,
     wordBreak:"break-word"}}>
     {entry.equivalents.length?
@@ -296,8 +296,15 @@ export function PeriodicCell({entry,showSpectrum,showEquivalent,palette,gradient
 export default function PolytronPeriodicLab(){
  const worker=useRef<Worker|null>(null);
  const [workerError,setWorkerError]=useState("");
- const [rows,setRows]=useState(100);
- const [rowInput,setRowInput]=useState("100");
+ const [labOpen,setLabOpen]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("enumeration")==="lab");
+ const [order,setOrder]=useState<EnumerationOrder>(()=>{
+  if(typeof window==="undefined")return "classic";
+  const q=new URLSearchParams(window.location.search);
+  const requested=q.get("order") as EnumerationOrder;
+  return q.get("enumeration")==="lab"&&ENUMERATION_ORDERS.includes(requested)?requested:"classic";
+ });
+ const [rows,setRows]=useState(labOpen?10:100);
+ const [rowInput,setRowInput]=useState(labOpen?"10":"100");
  const [entries,setEntries]=useState<PeriodicEntry[]>([]);
  const [paletteGroup,setPaletteGroup]=useState(0);
  const [paletteSlot,setPaletteSlot]=useState(2);
@@ -308,7 +315,7 @@ export default function PolytronPeriodicLab(){
   catch{return true;}
  });
  const [gradientRow,setGradientRow]=useState(2);
- const [gradientCol,setGradientCol]=useState(4);
+ const [gradientCol,setGradientCol]=useState(labOpen?8:4);
  const [gradientOrder,setGradientOrder]=useState<GradientOrder>("contrast");
  const [rotate,setRotate]=useState(true);
  const [showEquivalent,setShowEquivalent]=useState(true);
@@ -345,12 +352,13 @@ export default function PolytronPeriodicLab(){
     }else if(event.data.kind==="error")setWorkerError(event.data.error??"Worker error");
    };
    instance.onerror=()=>setWorkerError("The enumeration worker is unavailable");
+   instance.postMessage({kind:"order",order});
    instance.postMessage({kind:"target",rows});
   }catch(err){setWorkerError("Could not start the enumeration worker: "+String(err));}
   return ()=>{
    active=false;worker.current?.terminate();worker.current=null;
   };
- },[]);
+ },[order]);
  useEffect(()=>{worker.current?.postMessage({kind:"target",rows});},[rows]);
  const visible=useMemo(()=>entries.slice(0,rowTarget),[entries,rowTarget]);
  // A number search may extend the catalog asynchronously. Navigate once the
@@ -383,6 +391,22 @@ export default function PolytronPeriodicLab(){
    classified,maxFaceTypes,maxColors,distribution
   };
  },[visible,palette,gradient]);
+ const selectOrder=(next:EnumerationOrder)=>{
+  if(next===order)return;
+  setEntries([]);setWorkerError("");setCurrentFocus(null);setLookupMessage("");setOrder(next);
+ };
+ const toggleLab=()=>{
+  const next=!labOpen;
+  setLabOpen(next);
+  setRows(next?10:100);setRowInput(next?"10":"100");
+  setPaletteMode("chromatica");setGradientRow(2);setGradientCol(next?8:4);setGradientOrder("contrast");
+  if(!next)selectOrder("classic");
+ };
+ const initialStats=useMemo(()=>{
+  const measured=visible.filter(e=>e.row>=1&&e.row<=5&&e.faceTypeCount!==undefined);
+  return {count:measured.length,multi:measured.filter(e=>e.faceTypeCount!>=2).length,
+   max:Math.max(0,...measured.map(e=>e.faceTypeCount??0))};
+ },[visible]);
  const changeRows=(value:string)=>{
   setRowInput(value);
   if(/^\d+$/.test(value)&&Number(value)>0)setRows(clampRows(Number(value)));
@@ -392,10 +416,10 @@ export default function PolytronPeriodicLab(){
    let number:bigint;
    if(/^\d+$/.test(lookup.trim())){
     number=BigInt(lookup.trim());
-    const dna=dnaFromPolitronNumber(number);
+    const dna=enumerationDNA(order,number);
     setLookupMessage("Polytronic Number "+number.toString()+" → ConwayDNA "+dna);
    }else{
-    number=politronNumberFromDNA(lookup.trim());
+    number=enumerationNumber(order,lookup.trim());
     setLookupMessage("ConwayDNA "+lookup.trim()+" → Polytronic Number "+number.toString());
    }
    if(number<=BigInt(rowTarget)){
@@ -420,7 +444,7 @@ export default function PolytronPeriodicLab(){
     Periodic Table of Polytrons
    </h1>
    <p style={{maxWidth:880,color:soft,fontSize:14,lineHeight:1.6,marginTop:0}}>
-    Five fundamental polyhedra and Conway operator sequences ordered by increasing length.
+    {labOpen?"Compare alternative reversible Conway enumerations. Experimental numbers are local to the lab and do not change the game.":"Five fundamental polyhedra and Conway operator sequences ordered by increasing length."}
     Every Polytronic Number identifies a geometric recipe, never a color palette.
     Geometric equivalences are verified even when ShapeDNA v2 spectra are unavailable.
     Enumeration runs in a worker in Polytronic Number order without blocking the 3D scene.
@@ -429,6 +453,13 @@ export default function PolytronPeriodicLab(){
     Intrinsic Energy for each Polytron: E = 2 + (period − 1) + (group − 1).
     The Chromatica contribution is fixed at 0. Mindeleev Life uses the same values.
    </p>
+   <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginBottom:14}}>
+    <button type="button" onClick={toggleLab} aria-pressed={labOpen}
+     style={{...control,cursor:"pointer",background:labOpen?"#257464":"#153d51",fontWeight:800}}>
+     {labOpen?"Return to canonical table":"Open Enumeration Lab"}
+    </button>
+    {labOpen&&<strong style={{fontSize:12,color:mint}}>ENUMERATION LAB · v{String(ENUMERATION_LAB_VERSION).padStart(3,"0")}</strong>}
+   </div>
    <div style={{display:"flex",gap:15,fontSize:12,flexWrap:"wrap"}}>
     <a style={{color:mint}} href={import.meta.env.BASE_URL+"?experiment=mindeleev-life"}>Mindeleev Life · Cellular Automaton</a>
     <a style={{color:mint}} href={import.meta.env.BASE_URL+"?experiment=mindeleev-spectral"}>Spectral Futures · Fusion and Fission</a>
@@ -439,6 +470,28 @@ export default function PolytronPeriodicLab(){
   </header>
   <section style={{padding:14,background:card,border:"1px solid "+line,
    borderRadius:13,display:"grid",gap:13,marginBottom:14}}>
+   {labOpen&&<section aria-label="Enumeration Lab" style={{display:"grid",gap:10,paddingBottom:12,borderBottom:"1px solid "+line}}>
+    <h2 style={{fontSize:20,margin:0,color:mint}}>Enumeration Lab</h2>
+    <p style={{fontSize:12,color:soft,margin:0}}>Select an order to see its real Conway meshes in the table below. The same palette, rotation and display options are retained across orders. All numbers and equivalence links refer to the selected order only.</p>
+    <div role="group" aria-label="Enumeration order" style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+     {ENUMERATION_ORDERS.map(id=><button key={id} type="button" aria-pressed={id===order} onClick={()=>selectOrder(id)}
+      style={{...control,cursor:"pointer",background:id===order?"#257464":"#153d51",fontWeight:700}}>{ENUMERATION_LABELS[id]}</button>)}
+    </div>
+    <div style={{display:"grid",gap:5,overflowX:"auto"}}>
+     <table style={{borderCollapse:"collapse",fontSize:12,minWidth:490,textAlign:"center"}}>
+      <thead><tr><th style={{textAlign:"left",padding:6}}>Period</th>{ENUMERATION_ORDERS.map(id=><th key={id} style={{padding:6,color:id===order?mint:soft}}>{ENUMERATION_LABELS[id]}</th>)}</tr></thead>
+      <tbody>{Array.from({length:10},(_,i)=><tr key={i} style={{borderTop:"1px solid "+line}}>
+       <th style={{padding:5,textAlign:"left",fontWeight:500}}>{i+1}</th>
+       {ENUMERATION_ORDERS.map(id=><td key={id} style={{padding:5,background:id===order?"#214c48":"transparent",color:id===order?mint:ink}}><code>{enumerationOps(id,i)||"∅"}</code></td>)}
+      </tr>)}</tbody>
+     </table>
+    </div>
+    <div style={{display:"flex",gap:16,flexWrap:"wrap",fontSize:13,color:soft}}>
+     <span>Periods 2–6 · multi-class forms: <b style={{color:mint}}>{initialStats.multi}/{initialStats.count}</b> measured (25 total)</span>
+     <span>Maximum classes: <b style={{color:ink}}>{initialStats.max||"—"}</b></span>
+    </div>
+    <p style={{fontSize:11,color:soft,margin:0}}>These are geometric face classes, not an aesthetic score. A different recipe can have equivalent geometry. The game still uses the canonical order.</p>
+   </section>}
    <div style={{display:"flex",gap:15,flexWrap:"wrap",alignItems:"end"}}>
     <label style={{display:"grid",gap:5,color:soft,fontSize:12}}>
      Periods to enumerate (1–{fmt(MAX_CATALOG_ROWS)})
@@ -589,7 +642,7 @@ export default function PolytronPeriodicLab(){
        style={{outline:currentFocus===entry.number?"2px solid "+mint:"none",
         outlineOffset:2,borderRadius:10,scrollMarginTop:75}}>
        <PeriodicCell entry={entry} showSpectrum={showSpectrum}
-        showEquivalent={showEquivalent} palette={palette} gradient={gradient}/>
+        showEquivalent={showEquivalent} palette={palette} gradient={gradient} experimental={labOpen}/>
       </div>
      </Fragment>)}
     </div>
@@ -601,9 +654,9 @@ export default function PolytronPeriodicLab(){
     Each geometry receives one RGB sample per face class, without modulo
     color reuse or changes to its DNA. The original mode instead uses
     traditional cyclic color palettes.</p>
-   <p>Conway ordering: <code>{OPERATORS.join(" ")}</code>. The empty operator sequence
+   <p>{labOpen?<>Enumeration Lab: {ENUMERATION_LABELS[order]}. Linear uses a permuted operator alphabet; Chromatic and Hybrid use curated initial words followed by canonical shortlex, skipping those already enumerated. The experimental mapping is reversible, but the game mapping is unchanged.</>:<>Conway ordering: <code>{OPERATORS.join(" ")}</code>. The empty operator sequence
     comes first, followed by all sequences of length 1, 2, 3, and so on,
-    in base {OPERATORS.length}. Operations are composed in conventional
+    in base {OPERATORS.length}.</>} Operations are composed in conventional
     Polyhedronisme order (applied right to left). A Polytronic Number is
     a reversible integer, even for very long DNA sequences.</p>
    <p>Face coloring: Polyhedronisme classifies faces by edge lengths and
