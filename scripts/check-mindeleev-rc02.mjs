@@ -108,8 +108,8 @@ try{
  assert.equal(pawn(2).col,3);assert.equal(pawn(2).row,3);
  assert.deepEqual(pawn(2),{...before.pawns.find(p=>p.seal===2),cellKey:""});
  assert.deepEqual(game.tiles,before.tiles,"Fusion leaves underlying tiles unchanged");
- assert.deepEqual(forms(1),[1,2,3,4,5,8]);
- assert.deepEqual(forms(2),[1,2,3,4,5]);
+ assert.deepEqual(forms(1),[8,3,1,2,4,5]);
+ assert.deepEqual(forms(2),[3,1,2,4,5]);
  const m=(number,row=2,col=4)=>({number,row,col});
  const ready=rc.initialRC02Game().pawns[0];
  const fixture=(a,d,at=[a],dt=[d],tiles=[])=>({
@@ -158,16 +158,33 @@ try{
  }
  assert.equal(offspringPalettes.size,144);
  // Exact duplicates remain forbidden even when the new palette is mixed.
- game=fixture(m(8,2,11),m(8,2,11),[m(8,2,11),m(13,2,11)],[m(3,3,11),m(8,2,11)]);
+ game=fixture(m(8,2,11),m(8,2,11),[m(8,2,11),m(13,2,11)],[m(8,2,11),m(3,3,11)]);
  move(1,"2,0");assert.equal(pawn(1).manifestations.length,2);
- assert.deepEqual(pawn(2).manifestations,[m(3,3,11),m(8,2,11)],"Home table unchanged");
+ assert.deepEqual(pawn(2).manifestations,[m(8,2,11),m(3,3,11)],"Home table unchanged");
  assert.equal(pawn(2).number,8);assert.equal(pawn(2).row,2);assert.equal(pawn(2).col,11);
  assert.deepEqual(rc.rc02NextPalette(m(1,11,11)),{row:0,col:0});
  game=fixture(m(1),m(2),[m(1)],[m(2)],[{...m(1,2,5),cellKey:"1,-1"}]);
- move(1,"1,-1");assert.deepEqual(pawn(1).manifestations,[m(1),m(1,2,5)]);
+ move(1,"1,-1");assert.deepEqual(pawn(1).manifestations,[m(1,2,5),m(1)]);
  assert.equal(pawn(1).col,5);
  move(1,"0,-1");assert.deepEqual(pawn(1).manifestations,[m(1)]);
  assert.equal(pawn(1).col,4);
+ // Non-numeric acquisition order and same-number/different-palette entries.
+ game=fixture(m(3),m(2),[m(3),m(9),m(1)],[m(2)],[{...m(7,4,5),cellKey:"1,-1"}]);
+ move(1,"1,-1");assert.deepEqual(forms(1),[7,3,9,1]);
+ move(1,"0,-1");assert.deepEqual(forms(1),[3,9,1]);
+ move(1,"-1,0");assert.deepEqual(forms(1),[9,1]);
+ assert.equal(pawn(1).number,9);
+ // Re-acquiring an existing triple promotes it, preserving the unique set.
+ game=fixture(m(3),m(2),[m(3),m(9),m(1)],[m(2)],[{...m(1),cellKey:"1,-1"}]);
+ move(1,"1,-1");assert.deepEqual(forms(1),[1,3,9]);
+ move(1,"0,-1");assert.deepEqual(forms(1),[3,9]);
+ const projection=rc.rc02PersonalPeriods([m(7),m(1),m(7,1,2),m(5),m(3)]);
+ assert.deepEqual(projection,[
+  {period:1,groups:[[1],[],[4],[],[3]],filled:3},
+  {period:2,groups:[[],[0,2],[],[],[]],filled:1}
+ ]);
+ assert.equal(rc.rc02PersonalPeriods([1,2,3,4,5].map(n=>m(n)))[0].filled,5);
+ assert(!rc.validateRC02Game(fixture(m(1),m(2),[m(3),m(1)],[m(2)]),board));
  const invalid=fixture(m(1),m(2),[m(1),m(1)],[m(2)]);
  assert(!rc.validateRC02Game(invalid,board));
  // Bounded exhaustive search of all legal moves for ALL living identities.
@@ -189,6 +206,7 @@ try{
     assert(rc.validateRC02Game(a.next,board));
     const moved=a.next.pawns.find(q=>q.seal===p.seal);
     assert.equal(moved.cellKey,c.key);
+    assert.equal(rc.rc02ManifestationKey(moved),rc.rc02ManifestationKey(moved.manifestations[0]));
     if(a.fusion){
      fusions++;assert(d);
      const defended=a.next.home.find(q=>q.seal===d.seal);
@@ -200,6 +218,7 @@ try{
      assert.deepEqual(defended,{...d,cellKey:""});
      assert.deepEqual(a.next.tiles,g.tiles);
      assert.equal(moved.row,p.row);assert.equal(moved.col,d.col);
+     assert.deepEqual(moved.manifestations.slice(1),p.manifestations.filter(n=>rc.rc02ManifestationKey(n)!==rc.rc02ManifestationKey(moved)));
      for(const m of p.manifestations)assert(moved.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(m)));
      for(const m of d.manifestations)assert(defended.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(m)));
     }else if(a.recovered){
@@ -207,9 +226,12 @@ try{
      const already=p.manifestations.some(n=>rc.rc02ManifestationKey(n)===rc.rc02ManifestationKey(a.recovered));
      assert.equal(moved.manifestations.length,p.manifestations.length+(already?0:1));
      assert.equal(rc.rc02TileAt(a.next,c.key),undefined);
+     const {cellKey,...recovered}=a.recovered;
+     assert.deepEqual(moved.manifestations,[recovered,...p.manifestations.filter(n=>rc.rc02ManifestationKey(n)!==rc.rc02ManifestationKey(recovered))]);
     }else{
      assert.equal(a.deposited.cellKey,c.key);assert.equal(a.deposited.number,p.number);
      assert.equal(moved.manifestations.length,p.manifestations.length-1);
+     assert.deepEqual(moved.manifestations,p.manifestations.slice(1));
      assert(moved.manifestations.length>=1);
     }
     for(const q of g.pawns)if(q.seal!==p.seal&&(!a.fusion||q.seal!==d.seal))
@@ -253,13 +275,14 @@ try{
  assert(ui.includes("fusion: same current number")&&ui.includes("regardless of palette")&&
   ui.includes("12 diagonal palettes")&&ui.includes("its own primary and the defender's secondary")&&ui.includes("defender returns to Home unchanged"));
  const css=await readFile("src/experiments/MindeleevRC02.css","utf8");
+ assert(ui.includes("Stack · LIFO")&&ui.includes("Periodic table")&&ui.includes("rc02PersonalPeriods")&&ui.includes("rc02-missing"));
  assert(css.includes("position:sticky;top:0")&&css.includes("min-height:62px"));
  assert(scene.includes("RC01RapierFlight.create")&&scene.includes("rcDragAim")&&
   scene.includes("world.aim(aim")&&scene.includes("model.root.scale.z=.06")&&scene.includes("board.size*.72")&&scene.includes("actors=new Map")&&
   scene.includes("onPointerCancel")&&scene.includes("assessRC02Move")&&!scene.includes("swapRef")&&scene.includes("if(frame.victim)world.pose(frame.victim)")&&scene.includes("attacker,victim,victimRotation,others")&&scene.includes("model.root.rotation.z=rc02TileAngle(cell)")&&
   scene.includes("world.idle(dt)")&&scene.includes("a.model.spin.rotation.set")&&scene.includes("prefers-reduced-motion"));
  console.log("PASS RC02:",seen.size,"reachable states,",checked,
-  "legal transitions; unique palette-aware sets, neutral harvesting, same-number fusion across palettes, unchanged defender at Home, diagonal source replenishment, primary-secondary recombination and last-form protection.");
+  "legal transitions; unique palette-aware LIFO stacks, neutral harvesting, same-number fusion across palettes, unchanged defender at Home, diagonal source replenishment, primary-secondary recombination and last-form protection.");
 }finally{await rm(dir,{recursive:true,force:true});}
 
 // Research only: measure the real Conway meshes without changing the codec.

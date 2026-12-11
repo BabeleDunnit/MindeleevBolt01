@@ -107,3 +107,33 @@
 .rc02-home-manifestations{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .rc02-home-manifestations>span{display:grid;place-items:center;min-width:52px;height:34px;border-radius:6px;border:1px solid #78998d}
 .rc02-home-manifestations b{background:#fffffff0;color:#253f36;border-radius:4px;padding:2px 6px}
+
+/* v018 — top-first stack and non-mutating periodic projection. */
+.rc02-manifestation-strip span{height:44px;grid-template-rows:auto auto;gap:0;align-content:center}
+.rc02-manifestation-strip span small{background:#fffffff0;color:#253f36;border-radius:3px;padding:0 3px;font-size:8px;letter-spacing:0}
+.rc02-manifestation-strip .current{outline:2px solid #145844;outline-offset:-1px}
+.rc02-personal-table{min-width:0}
+.rc02-table-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0}
+.rc02-table-tabs button{min-height:44px;border:1px solid #b6cfc0;border-radius:9px;background:#f1f7f2;color:#315d49;font-size:12px;font-weight:800}
+.rc02-table-tabs button[aria-pressed=true]{background:#d9ede2;border-color:#347e64;box-shadow:inset 0 0 0 1px #347e64}
+.rc02-stack-list{display:grid;gap:6px}
+.rc02-stack-card{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-width:0;padding:4px;border:1px solid #cbded0;border-radius:8px;background:#f0f7f1;color:#2d5a45;text-align:center}
+.rc02-stack-card .rc02-manifestation-gradient{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;padding:5px;border-radius:5px}
+.rc02-stack-card .rc02-manifestation-gradient strong{font-size:19px}
+.rc02-stack-card .rc02-manifestation-palette{font-size:11px;overflow-wrap:anywhere}
+.rc02-stack-card.is-current{border:2px solid #145844;background:#d9ede2}
+.rc02-stack-card[aria-pressed=true]{box-shadow:inset 0 0 0 2px #4c9975}
+.rc02-stack-card:focus-visible{outline:2px solid #145844;outline-offset:2px}
+.rc02-period-matrix{display:grid;gap:5px}
+.rc02-period-row{display:grid;grid-template-columns:minmax(36px,.8fr) repeat(5,minmax(0,1fr));gap:4px;align-items:start}
+.rc02-period-head{font-size:10px;font-weight:800;text-align:center;color:#567866}
+.rc02-period-label{display:grid;gap:3px;text-align:center;color:#315d49;font-size:11px;padding:4px 0;overflow-wrap:anywhere}
+.rc02-period-label small{font-size:9px}
+.rc02-period-slot{min-width:0;display:grid;gap:4px}
+.rc02-period-slot .rc02-stack-card{padding:2px}
+.rc02-period-slot .rc02-manifestation-gradient{flex-direction:column;justify-content:center;gap:3px;min-height:48px;padding:3px 1px}
+.rc02-period-slot .rc02-manifestation-gradient strong{font-size:clamp(10px,3vw,16px);padding:1px 2px;max-width:100%;overflow-wrap:anywhere}
+.rc02-period-slot .rc02-manifestation-gradient small{font-size:9px;padding:1px 2px}
+.rc02-missing{display:grid;align-content:center;justify-items:center;gap:2px;min-height:56px;border:1px dashed #b6c9bc;border-radius:7px;color:#809287;font-size:12px;overflow-wrap:anywhere}
+.rc02-missing small{font-size:8px}
+.rc02-period-gap{margin:4px 0;font-size:11px;color:#6b8577}

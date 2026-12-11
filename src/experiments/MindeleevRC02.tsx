@@ -3,7 +3,7 @@ import {rcCellCoordinates} from "@/polytron/rc01Board";
 import {pawnDNA,pawnIdentity,pawnName,type RCManifestation,type RCPawn} from "@/polytron/rc01Game";
 import {gradientCss,gradientPair} from "@/polytron/gradientPalettes";
 import {groupOf,periodOf} from "@/polytron/mindeleevLife";
-import {makeRC02Board,initialRC02Game,moveRC02Pawn,rc02TileAt,rc02PawnAt,rc02ManifestationKey,assessRC02Move,RC02_VERSION,RC02_CENTER} from "@/polytron/rc02Game";
+import {makeRC02Board,initialRC02Game,moveRC02Pawn,rc02TileAt,rc02PawnAt,rc02ManifestationKey,rc02PersonalPeriods,assessRC02Move,RC02_VERSION,RC02_CENTER} from "@/polytron/rc02Game";
 import RC02ThreeBoard from "@/experiments/RC02ThreeBoard";
 import RC01ThreeInspector from "@/experiments/RC01ThreeInspector";
 import type {RCViewMode} from "@/experiments/rc01Camera";
@@ -20,6 +20,60 @@ function ManifestationDetails({manifestation,label}:{manifestation:RCManifestati
    <span className="rc01-palette-continuous" style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}/>
   </dd></div>
  </dl>;
+}
+
+type StackPreview={
+ isPreview:(index:number)=>boolean;
+ enter:(index:number)=>void;leave:(index:number)=>void;
+ focus:(index:number)=>void;blur:(index:number)=>void;
+ cancel:()=>void;click:(index:number)=>void;
+};
+function PersonalTable({pawn,preview}:{pawn:RCPawn;preview?:StackPreview}){
+ const stack=pawn.manifestations,periods=rc02PersonalPeriods(stack);
+ const [view,setView]=useState<"stack"|"periodic">("stack");
+ const chip=(i:number,compact=false)=>{
+  const m=stack[i],palette=gradientPair(m.row,m.col),isCurrent=i===0;
+  const label="Stack "+(i+1)+" · Form "+m.number+" · "+palette.name+(isCurrent?" · current":"");
+  const content=<>
+   <span className="rc02-manifestation-gradient" style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}>
+    <strong>{m.number}</strong><small>{isCurrent?"NOW":"#"+(i+1)}</small>
+   </span>
+   {!compact&&<span className="rc02-manifestation-palette">{palette.name} · {pawnDNA({...pawn,...m})}</span>}
+  </>;
+  const cls="rc02-stack-card"+(isCurrent?" is-current":"");
+  return preview?<button type="button" className={cls} key={rc02ManifestationKey(m)} title={label}
+   aria-label={label} aria-pressed={preview.isPreview(i)}
+   onPointerEnter={e=>{if(e.pointerType!=="touch")preview.enter(i);}}
+   onPointerLeave={()=>preview.leave(i)} onPointerCancel={preview.cancel}
+   onFocus={e=>{if(e.currentTarget.matches(":focus-visible"))preview.focus(i);}}
+   onBlur={()=>preview.blur(i)} onClick={()=>preview.click(i)}>{content}</button>:
+   <div className={cls} key={rc02ManifestationKey(m)} title={label} aria-label={label}>{content}</div>;
+ };
+ return <div className="rc02-personal-table">
+  <div className="rc02-table-tabs" role="group" aria-label="Personal table view">
+   <button type="button" aria-pressed={view==="stack"} onClick={()=>{preview?.cancel();setView("stack");}}>Stack · LIFO</button>
+   <button type="button" aria-pressed={view==="periodic"} onClick={()=>{preview?.cancel();setView("periodic");}}>Periodic table</button>
+  </div>
+  {view==="stack"?<>
+   <p>Top first · NOW is the current form. On an empty destination it is deposited, revealing #2. Recovery or fusion places its result on top.</p>
+   <div className="rc02-stack-list">{stack.map((_,i)=>chip(i))}</div>
+  </>:<>
+   <p>Five groups per period. Empty slots are missing numbers; multiple palettes share a slot. NOW and # indicate their stack positions. Completion counts distinct numbers currently held (no reward yet).</p>
+   <div className="rc02-period-matrix" aria-label="Personal periodic table">
+    <div className="rc02-period-row rc02-period-head"><span>Period</span>{["T","C","O","D","I"].map(g=><span key={g}>{g}</span>)}</div>
+    {periods.map((r,j)=><div key={r.period}>
+     {r.period>(periods[j-1]?.period??0)+1&&<p className="rc02-period-gap">Periods {(periods[j-1]?.period??0)+1}–{r.period-1}: all missing</p>}
+     <div className="rc02-period-row">
+      <div className="rc02-period-label"><strong>P{r.period}</strong><small>{r.filled}/5</small>{r.filled===5&&<small>Complete</small>}</div>
+      {r.groups.map((indices,g)=><div className="rc02-period-slot" key={g}>
+       {indices.length?indices.map(i=>chip(i,true)):<span className="rc02-missing" aria-label={"Missing form "+((r.period-1)*5+g+1)}>{(r.period-1)*5+g+1}<small>Missing</small></span>}
+      </div>)}
+     </div>
+    </div>)}
+    <p className="rc02-period-gap">Later periods: all missing</p>
+   </div>
+  </>}
+ </div>;
 }
 
 export default function MindeleevRC02(){
@@ -84,7 +138,7 @@ export default function MindeleevRC02(){
  const showCurrent=()=>{setInspectTile(false);setInspectIndex(null);setHoverIndex(null);setFocusIndex(null);};
  const closeInspector=()=>{showCurrent();setSheet(false);};
  const move=assessRC02Move(game,activePawn.cellKey,selected,board);
- const currentIndex=activePawn.manifestations.findIndex(m=>m.number===activePawn.number&&m.row===activePawn.row&&m.col===activePawn.col);
+ const currentIndex=0;
 
  const setView=(next:RCViewMode)=>{
   setMode(next);setCommand(old=>({id:old.id+1,mode:next,key:selected}));
@@ -133,14 +187,14 @@ export default function MindeleevRC02(){
     <div className="rc02-table-strip" aria-label="Personal Mindeleev table">
      <button type="button" className="rc02-identity" disabled={busy} onClick={()=>{
       select(activePawn.cellKey);setSheet(true);
-     }}><small>MINDELEEV TABLE</small><strong>{pawnIdentity(activePawn)}</strong></button>
-     <div className="rc02-manifestation-strip">
+     }}><small>STACK · NOW → NEXT</small><strong>{pawnIdentity(activePawn)}</strong></button>
+     <div className="rc02-manifestation-strip" key={activePawn.seal+":"+game.moves} aria-label="LIFO stack, current first">
       {activePawn.manifestations.map((m,i)=>{
        const palette=gradientPair(m.row,m.col);
        return <span key={rc02ManifestationKey(m)} className={i===currentIndex?"current":""}
         style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}
         title={palette.name} aria-label={"Form "+m.number+" · "+palette.name+(i===currentIndex?" · current":"")}>
-        <b>{m.number}</b></span>;
+        <b>{m.number}</b><small>{i===0?"NOW":"#"+(i+1)}</small></span>;
       })}
      </div>
      <div className="rc02-tile-count"><small>PAWNS / TILES</small><strong>{game.pawns.length} / {game.tiles.length}</strong>
@@ -163,14 +217,7 @@ export default function MindeleevRC02(){
     {game.home.map(p=><section className="rc02-occupant-card" key={p.seal}>
      <h3>{pawnIdentity(p)}</h3>
      <ManifestationDetails manifestation={p} label="Current Home manifestation"/>
-     <div className="rc02-home-manifestations" aria-label="Personal Mindeleev Table">
-      {p.manifestations.map(m=>{
-       const palette=gradientPair(m.row,m.col);
-       return <span key={rc02ManifestationKey(m)} title={palette.name}
-        aria-label={"Form "+m.number+" · "+palette.name}
-        style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}><b>{m.number}</b></span>;
-      })}
-     </div>
+     <PersonalTable pawn={p}/>
     </section>)}
    </section>
   </div>}
@@ -210,29 +257,14 @@ export default function MindeleevRC02(){
     </section>
     {pawnSelected&&<section className="rc02-table-inspector">
      <h3>Personal Mindeleev Table · {activePawn.manifestations.length}</h3>
-     <p>Each entry is a unique combination of Polytronic Number and palette. Different palettes of the same number remain separate.
-      Hover or focus a form for a temporary 3D preview. On touch, tap a form to preview it; tap again or Current to return. Preview never changes the game.</p>
-     <div className="rc02-table-entries">
-      {activePawn.manifestations.map((m,i)=>{
-       const isCurrent=i===currentIndex;
-       const preview=!previewingTile&&(transientIndex!==null?transientIndex===i:
-        inspectIndex===i||(inspectIndex===null&&isCurrent));
-       const palette=gradientPair(m.row,m.col);
-       return <button type="button" key={rc02ManifestationKey(m)} aria-pressed={preview}
-        aria-label={"Form "+m.number+" · "+palette.name+(isCurrent?" · current":"")}
-        onPointerEnter={e=>{if(e.pointerType!=="touch")setHoverIndex(i);}}
-        onPointerLeave={()=>setHoverIndex(old=>old===i?null:old)}
-        onPointerCancel={()=>setHoverIndex(null)}
-        onFocus={e=>{if(e.currentTarget.matches(":focus-visible"))setFocusIndex(i);}}
-        onBlur={()=>setFocusIndex(old=>old===i?null:old)}
-        onClick={()=>{setInspectTile(false);setInspectIndex(old=>old===i||isCurrent?null:i);}}>
-        <span className="rc02-manifestation-gradient" style={{background:gradientCss(palette.primary.hex,palette.secondary.hex)}}>
-         <strong>{m.number}</strong><small>{isCurrent?"Current":pawnDNA({...activePawn,...m})}</small>
-        </span>
-        <span className="rc02-manifestation-palette">{palette.name}</span>
-       </button>;
-      })}
-     </div>
+     <p>Each number and palette pair is unique. Hover, focus or tap to preview; tap again or Current to return. Preview never changes the game.</p>
+     <PersonalTable key={activePawn.seal} pawn={activePawn} preview={{
+      isPreview:i=>!previewingTile&&(transientIndex!==null?transientIndex===i:inspectIndex===i||(inspectIndex===null&&i===0)),
+      enter:setHoverIndex,leave:i=>setHoverIndex(old=>old===i?null:old),
+      cancel:()=>{setHoverIndex(null);setFocusIndex(null);},
+      focus:setFocusIndex,blur:i=>setFocusIndex(old=>old===i?null:old),
+      click:i=>{setInspectTile(false);setInspectIndex(old=>old===i||i===0?null:i);}
+     }}/>
     </section>}
     {cell.nucleus&&<p className="rc02-rule-note">The nucleus cycles through the 12 diagonal palettes, matching primary and secondary color families, until all 72 identities have entered. Fusion cannot involve the nucleus.</p>}
     {tile&&<p className="rc02-rule-note">{pawnSelected?"This tile stays here when the Polytron leaves. ":""}Any Polytron can recover form {tile.number} from this neutral tile when the cell is free of living Polytrons.</p>}

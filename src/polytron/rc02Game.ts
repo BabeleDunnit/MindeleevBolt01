@@ -6,7 +6,7 @@ import {groupOf} from "@/polytron/mindeleevLife";
 
 export const RC02_RADIUS=2;
 export const RC02_CENTER=rcKey(0,0);
-export const RC02_VERSION=17;
+export const RC02_VERSION=18;
 export const RC02_INITIAL_NUMBERS=[1,2,3,4,5] as const;
 export type RC02Tile=RCManifestation&{cellKey:string};
 export type RC02Game={pawns:RCPawn[];home:RCPawn[];tiles:RC02Tile[];moves:number;lastAction:string};
@@ -46,10 +46,25 @@ const manifestation=(p:RCManifestation):RCManifestation=>
  ({number:p.number,row:p.row,col:p.col});
 const same=(a:RCManifestation,b:RCManifestation)=>
  a.number===b.number&&a.row===b.row&&a.col===b.col;
-const compare=(a:RCManifestation,b:RCManifestation)=>a.number-b.number||a.row-b.row||a.col-b.col;
 export const rc02ManifestationKey=(m:RCManifestation)=>[m.number,m.row,m.col].join(":");
+// Stack order is top first. Preserve the palette-aware set: re-acquiring
+// an already held triple promotes it to the top without creating a copy.
 const addManifestation=(table:readonly RCManifestation[],m:RCManifestation)=>
- (table.some(x=>same(x,m))?[...table]:[...table,manifestation(m)]).sort(compare);
+ [manifestation(m),...table.filter(x=>!same(x,m))];
+
+/** Sparse periodic projection, never used to determine move order. */
+export function rc02PersonalPeriods(stack:readonly RCManifestation[]){
+ const rows=new Map<number,number[][]>();
+ stack.forEach((m,index)=>{
+  const period=Math.floor((m.number-1)/5)+1,group=(m.number-1)%5;
+  let groups=rows.get(period);
+  if(!groups){groups=Array.from({length:5},()=>[]);rows.set(period,groups);}
+  groups[group].push(index);
+ });
+ return [...rows].sort(([a],[b])=>a-b).map(([period,groups])=>({
+  period,groups,filled:groups.filter(g=>g.length>0).length
+ }));
+}
 const validManifestation=(m:RCManifestation)=>Number.isSafeInteger(m.number)&&m.number>=1&&
  Number.isInteger(m.row)&&m.row>=0&&m.row<LATIN_SOURCES.length&&
  Number.isInteger(m.col)&&m.col>=0&&m.col<GREEK_DESTINATIONS.length;
@@ -79,8 +94,8 @@ export function initialRC02Game(fusionPlaytest=false):RC02Game{
  if(fusionPlaytest){
   // Explicit optional scenario, not a change to the standard first-period opening.
   const a=newPawn(1),d=newPawn(2);
-  return {pawns:[{...a,number:3,cellKey:"1,0"},
-   {...d,number:3,cellKey:"2,0"},newPawn(3)],
+  return {pawns:[{...a,number:3,cellKey:"1,0",manifestations:addManifestation(a.manifestations,a.manifestations[2])},
+   {...d,number:3,cellKey:"2,0",manifestations:addManifestation(d.manifestations,d.manifestations[2])},newPawn(3)],
    home:[],tiles:[],moves:0,
    lastAction:"Fusion playtest · drag #1 (form 3) onto #2 (same number, different palette)."};
  }
@@ -89,8 +104,8 @@ export function initialRC02Game(fusionPlaytest=false):RC02Game{
 }
 export const rc02TileAt=(game:RC02Game,key:string)=>game.tiles.find(t=>t.cellKey===key);
 export const rc02PawnAt=(game:RC02Game,key:string)=>game.pawns.find(p=>p.cellKey===key);
-/** Personal tables are SETS of (number,row,col), never multisets.
- * Fusion creates discoveries; harvesting an existing entry does not add a copy. */
+/** Personal tables are ordered, unique stacks of (number,row,col).
+ * The first entry is ALWAYS the actual current manifestation. */
 export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
  const keys=new Set(board.cells.map(c=>c.key));
  const all=[...game.pawns,...game.home];
@@ -103,8 +118,9 @@ export function validateRC02Game(game:RC02Game,board:RCBoard):boolean{
   return false;
  const ordered=all.sort((a,b)=>a.seal-b.seal);
  if(ordered.some((p,i)=>p.seal!==i+1||
-  !p.manifestations.length||!p.manifestations.some(m=>same(m,p))||
-  p.manifestations.some((m,j)=>!validManifestation(m)||(j>0&&compare(p.manifestations[j-1],m)>=0))))
+  !p.manifestations.length||!same(p.manifestations[0],p)||
+  new Set(p.manifestations.map(rc02ManifestationKey)).size!==p.manifestations.length||
+  p.manifestations.some(m=>!validManifestation(m))))
   return false;
  const ready=rc02PawnAt(game,RC02_CENTER);
  if(ready){
@@ -154,11 +170,8 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
  if(!recovered&&p.manifestations.length===1)
   return reject("Last manifestation: recover a tile instead.");
  const deposited=recovered?null:{...manifestation(p),cellKey:target};
- let table=[...p.manifestations];
- const index=table.findIndex(m=>same(m,p));
- if(deposited)table.splice(index,1);
- if(recovered)table=addManifestation(table,recovered);
- const current=recovered?manifestation(recovered):table[index]??table[0];
+ const table=recovered?addManifestation(p.manifestations,recovered):p.manifestations.slice(1);
+ const current=table[0];
  const tiles=game.tiles.filter(t=>t.cellKey!==target);
  if(deposited)tiles.push(deposited);
  const pawns=game.pawns.map(q=>q.seal===p.seal?
@@ -172,7 +185,7 @@ export function assessRC02Move(game:RC02Game,source:string,target:string,board:R
   lastAction:"Polytron #"+p.seal+" · "+
    (deposited?"Deposit "+deposited.number+" · ":"")+
    (recovered?"Recover "+recovered.number+(p.manifestations.some(m=>same(m,recovered))?" (already held)":"")+" · ":"")+
-   "Form "+current.number+" at "+rcCellCoordinates(to)
+   "Form "+current.number+" · "+gradientPair(current.row,current.col).name+" at "+rcCellCoordinates(to)
  };
  if(!validateRC02Game(next,board))return reject("Invalid manifestation state after move.");
  return {allowed:true,reason:next.lastAction,next,deposited,recovered};
