@@ -3,7 +3,7 @@
 import {OPERATORS,SEEDS} from "@/polytron/mapping";
 import {opsToRowIndex,rowIndexToOps,periodicRow,politronNumberFromDNA,dnaFromPolitronNumber} from "@/polytron/politronicNumber";
 
-export const ENUMERATION_LAB_VERSION=1;
+export const ENUMERATION_LAB_VERSION=2;
 export const ENUMERATION_ORDERS=["classic","linear","chromatic","hybrid"] as const;
 export type EnumerationOrder=typeof ENUMERATION_ORDERS[number];
 export const ENUMERATION_LABELS:Record<EnumerationOrder,string>={

@@ -50,7 +50,26 @@ try{
   }
   const multi=table.entries.slice(5,30).filter(e=>e.faceTypeCount>=2).length;
   assert.equal(multi,expected[order]);
-  console.log("ENUMERATION",order,"multiclass",multi,"/25");
+  // Extend the real geometry catalog, not just the codec, to 100 periods.
+  const opening=table.entries.slice();
+  table.appendRows(90);
+  assert.equal(table.entries.length,500);
+  assert.deepEqual(table.entries.slice(0,50),opening);
+  for(const e of table.entries){
+   assert.equal(e.dna,lab.enumerationDNA(order,e.number));
+   assert.equal(e.row,Math.floor((e.number-1)/5));
+   assert(e.equivalents.every(n=>n<e.number));
+   if(e.faceTypeCount===undefined)assert.equal(e.verification,"incomplete");
+  }
+  const bands=[[2,6],[7,20],[21,50],[51,100]].map(([first,last])=>{
+   const entries=table.entries.slice((first-1)*5,last*5);
+   const measured=entries.filter(e=>e.faceTypeCount!==undefined);
+   return {first,last,measured:measured.length,multi:measured.filter(e=>e.faceTypeCount>=2).length,
+    meanClasses:Number((measured.reduce((s,e)=>s+e.faceTypeCount,0)/Math.max(1,measured.length)).toFixed(2)),
+    equivalents:entries.filter(e=>e.equivalents.length).length,incomplete:entries.filter(e=>e.verification==="incomplete").length};
+  });
+  assert(bands.every(b=>b.measured>0));
+  console.log("ENUMERATION_100",order,JSON.stringify(bands));
  }
  // Fresh catalog defaults to canonical; game codec is not replaced.
  assert.equal(new catalog.PeriodicCatalog().appendRows(2)[6].dna,"dC");
@@ -59,7 +78,9 @@ try{
  const src=await readFile("src/experiments/PolytronPeriodicLab.tsx","utf8");
  for(const phrase of ["instance.postMessage({kind:\"order\",order})","setEntries([])","},[order]);",
  "enumerationDNA(order,number)","enumerationNumber(order,lookup.trim())","ENUMERATION_ORDERS.map",
- "experimental={labOpen}","polytronGeometry(dna,()=>palette,gradient)","setGradientCol(next?8:4)"])
+ "experimental={labOpen}","polytronGeometry(dna,()=>palette,gradient)","setGradientCol(next?8:4)",
+ "const [rows,setRows]=useState(100);","const [rowInput,setRowInput]=useState(\"100\");",
+ "comparisonEnd-comparisonStart","Progression metrics by period band","first<=rows;first+=100"])
   assert(src.includes(phrase),phrase);
- console.log("PASS Enumeration Lab: 4 bijections, 20,000 roundtrips, huge BigInt, actual geometry, canonical isolation, worker reset.");
+ console.log("PASS Enumeration Lab: 4 bijections, 20,000 roundtrips, huge BigInt, 2,000 catalog entries across 100 periods, canonical isolation, worker reset.");
 }finally{await rm(dir,{recursive:true,force:true});}

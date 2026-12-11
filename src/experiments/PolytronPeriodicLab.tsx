@@ -303,8 +303,9 @@ export default function PolytronPeriodicLab(){
   const requested=q.get("order") as EnumerationOrder;
   return q.get("enumeration")==="lab"&&ENUMERATION_ORDERS.includes(requested)?requested:"classic";
  });
- const [rows,setRows]=useState(labOpen?10:100);
- const [rowInput,setRowInput]=useState(labOpen?"10":"100");
+ const [rows,setRows]=useState(100);
+ const [rowInput,setRowInput]=useState("100");
+ const [comparisonPage,setComparisonPage]=useState(0);
  const [entries,setEntries]=useState<PeriodicEntry[]>([]);
  const [paletteGroup,setPaletteGroup]=useState(0);
  const [paletteSlot,setPaletteSlot]=useState(2);
@@ -399,15 +400,34 @@ export default function PolytronPeriodicLab(){
  const toggleLab=()=>{
   const next=!labOpen;
   setLabOpen(next);
-  setRows(next?10:100);setRowInput(next?"10":"100");
+  // Keep the requested catalog extent when entering or leaving the lab.
+  // Switching order also preserves rows and the comparison window.
   setPaletteMode("chromatica");setGradientRow(2);setGradientCol(next?8:4);setGradientOrder("contrast");
   if(!next)selectOrder("classic");
  };
- const initialStats=useMemo(()=>{
-  const measured=visible.filter(e=>e.row>=1&&e.row<=5&&e.faceTypeCount!==undefined);
-  return {count:measured.length,multi:measured.filter(e=>e.faceTypeCount!>=2).length,
-   max:Math.max(0,...measured.map(e=>e.faceTypeCount??0))};
- },[visible]);
+ const comparisonSize=25;
+ const comparisonPages=Math.max(1,Math.ceil(rows/comparisonSize));
+ const comparisonIndex=Math.min(comparisonPage,comparisonPages-1);
+ const comparisonStart=comparisonIndex*comparisonSize;
+ const comparisonEnd=Math.min(rows,comparisonStart+comparisonSize);
+ const periodStats=useMemo(()=>{
+  // Preserve the opening metric, then compare increasingly deep bands.
+  const ranges=[[1,1],[2,6],[7,20],[21,50],[51,100]];
+  for(let first=101;first<=rows;first+=100)ranges.push([first,first+99]);
+  return ranges.filter(([first])=>first<=rows).map(([first,last])=>{
+   const end=Math.min(last,rows);
+   const forms=visible.slice((first-1)*5,end*5);
+   const measured=forms.filter(e=>e.faceTypeCount!==undefined);
+   const meshFaces=forms.filter(e=>e.faces!==undefined);
+   return {first,end,target:(end-first+1)*5,generated:forms.length,
+    classified:measured.length,multi:measured.filter(e=>e.faceTypeCount!>=2).length,
+    mean:measured.length?measured.reduce((sum,e)=>sum+e.faceTypeCount!,0)/measured.length:0,
+    max:Math.max(0,...measured.map(e=>e.faceTypeCount??0)),
+    meanFaces:meshFaces.length?meshFaces.reduce((sum,e)=>sum+e.faces!,0)/meshFaces.length:0,
+    equivalent:forms.filter(e=>e.equivalents.length>0).length,
+    incomplete:forms.filter(e=>e.verification==="incomplete").length};
+  });
+ },[visible,rows]);
  const changeRows=(value:string)=>{
   setRowInput(value);
   if(/^\d+$/.test(value)&&Number(value)>0)setRows(clampRows(Number(value)));
@@ -478,19 +498,50 @@ export default function PolytronPeriodicLab(){
      {ENUMERATION_ORDERS.map(id=><button key={id} type="button" aria-pressed={id===order} onClick={()=>selectOrder(id)}
       style={{...control,cursor:"pointer",background:id===order?"#257464":"#153d51",fontWeight:700}}>{ENUMERATION_LABELS[id]}</button>)}
     </div>
+    <p style={{fontSize:12,color:soft,margin:0}}>The mapping is unbounded; this viewer uses the same {fmt(MAX_CATALOG_ROWS)}-period geometry budget as the canonical table. Numbers and DNA can still be converted beyond that limit.</p>
+    <div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center"}}>
+     <span style={{fontSize:12,color:soft}}>Periods:</span>
+     {[50,100,250,500,1000,2000].map(n=><button type="button" key={n} aria-pressed={rows===n}
+      onClick={()=>{setRows(n);setRowInput(String(n));}}
+      style={{...control,cursor:"pointer",background:rows===n?"#257464":"#153d51"}}>{fmt(n)}</button>)}
+    </div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+     <strong style={{fontSize:13,color:ink}}>Compare period sequences · {comparisonStart+1}–{comparisonEnd} of {fmt(rows)}</strong>
+     <button type="button" disabled={comparisonIndex===0} onClick={()=>setComparisonPage(comparisonIndex-1)} style={control}>Previous</button>
+     <button type="button" disabled={comparisonIndex+1>=comparisonPages} onClick={()=>setComparisonPage(comparisonIndex+1)} style={control}>Next</button>
+     <label style={{fontSize:12,color:soft}}>Page <select aria-label="Comparison page" value={comparisonIndex} onChange={e=>setComparisonPage(Number(e.target.value))} style={control}>
+      {Array.from({length:comparisonPages},(_,i)=><option key={i} value={i}>{i*comparisonSize+1}–{Math.min(rows,(i+1)*comparisonSize)}</option>)}
+     </select></label>
+    </div>
     <div style={{display:"grid",gap:5,overflowX:"auto"}}>
      <table style={{borderCollapse:"collapse",fontSize:12,minWidth:490,textAlign:"center"}}>
       <thead><tr><th style={{textAlign:"left",padding:6}}>Period</th>{ENUMERATION_ORDERS.map(id=><th key={id} style={{padding:6,color:id===order?mint:soft}}>{ENUMERATION_LABELS[id]}</th>)}</tr></thead>
-      <tbody>{Array.from({length:10},(_,i)=><tr key={i} style={{borderTop:"1px solid "+line}}>
-       <th style={{padding:5,textAlign:"left",fontWeight:500}}>{i+1}</th>
+      <tbody>{Array.from({length:comparisonEnd-comparisonStart},(_,offset)=>comparisonStart+offset).map(i=><tr key={i} style={{borderTop:"1px solid "+line}}>
+       <th style={{padding:5,textAlign:"left",fontWeight:500}}><button type="button" title={"Jump to period "+(i+1)}
+        onClick={()=>{setCurrentFocus(i*5+1);document.getElementById("polytron-"+(i*5+1))?.scrollIntoView({behavior:"smooth",block:"center"});}}
+        style={{background:"none",border:0,color:mint,cursor:"pointer",textDecoration:"underline",fontSize:12}}>{i+1}</button></th>
        {ENUMERATION_ORDERS.map(id=><td key={id} style={{padding:5,background:id===order?"#214c48":"transparent",color:id===order?mint:ink}}><code>{enumerationOps(id,i)||"∅"}</code></td>)}
       </tr>)}</tbody>
      </table>
     </div>
-    <div style={{display:"flex",gap:16,flexWrap:"wrap",fontSize:13,color:soft}}>
-     <span>Periods 2–6 · multi-class forms: <b style={{color:mint}}>{initialStats.multi}/{initialStats.count}</b> measured (25 total)</span>
-     <span>Maximum classes: <b style={{color:ink}}>{initialStats.max||"—"}</b></span>
+    <div style={{overflowX:"auto"}}>
+     <strong style={{fontSize:13,color:ink}}>Progression metrics · {ENUMERATION_LABELS[order]}</strong>
+     <table aria-label="Progression metrics by period band" style={{borderCollapse:"collapse",fontSize:12,minWidth:720,textAlign:"right",width:"100%",marginTop:6}}>
+      <thead><tr>{["Periods","Generated","Classified","Multi-class","Mean classes","Max classes","Mean faces","Earlier equivalents","Incomplete"].map((label,i)=><th key={label} style={{padding:6,color:soft,textAlign:i===0?"left":"right"}}>{label}</th>)}</tr></thead>
+      <tbody>{periodStats.map(s=><tr key={s.first} style={{borderTop:"1px solid "+line}}>
+       <th style={{textAlign:"left",padding:6}}>{s.first}–{s.end}</th>
+       <td style={{padding:6}}>{s.generated}/{s.target}</td>
+       <td style={{padding:6}}>{s.classified}/{s.generated}</td>
+       <td style={{padding:6,color:mint}}>{s.classified?s.multi+"/"+s.classified+" ("+Math.round(100*s.multi/s.classified)+"%)":"—"}</td>
+       <td style={{padding:6}}>{s.classified?s.mean.toFixed(2):"—"}</td>
+       <td style={{padding:6}}>{s.max||"—"}</td>
+       <td style={{padding:6}}>{s.meanFaces?s.meanFaces.toFixed(1):"—"}</td>
+       <td style={{padding:6}}>{s.equivalent}</td>
+       <td style={{padding:6}}>{s.incomplete}</td>
+      </tr>)}</tbody>
+     </table>
     </div>
+    <p style={{fontSize:11,color:soft,margin:0}}>Statistics update as the worker generates the selected range. Multi-class percentages use classified forms only; incomplete geometries are reported separately.</p>
     <p style={{fontSize:11,color:soft,margin:0}}>These are geometric face classes, not an aesthetic score. A different recipe can have equivalent geometry. The game still uses the canonical order.</p>
    </section>}
    <div style={{display:"flex",gap:15,flexWrap:"wrap",alignItems:"end"}}>
