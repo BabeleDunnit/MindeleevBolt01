@@ -38,7 +38,7 @@ export function polytronChromaticaColorCount(number:number):number|null{
  return count;
 }
 /**
- * Under contrast gradient ordering [0,1,.2,...], a destination endpoint
+ * Under either linear or interleaved gradient ordering, a destination endpoint
  * affects the artwork ONLY if at least two face classes exist.
  */
 export function polytronDestinationPaletteVisible(number:number):boolean{

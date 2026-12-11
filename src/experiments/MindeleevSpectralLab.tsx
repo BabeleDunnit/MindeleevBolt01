@@ -155,7 +155,7 @@ export default function MindeleevSpectralLab(){
  const cost=Number.isSafeInteger(previewNumber)&&previewNumber>=1&&previewNumber<=250?
   intrinsicEnergy(previewNumber,0):null;
  return <main className="ml-page ms-page">
-  <LifePolytron3D row={2} col={4} order="contrast"/>
+  <LifePolytron3D row={2} col={4} order="linear"/>
   <header className="ml-hero ms-hero">
    <div className="ml-brand"><span className="ml-brand-dot"/> MINDELEEV / ESPERIMENTO 43
     <span className="ml-brand-sep">·</span> SPECTRAL FUTURES</div>
