@@ -31,6 +31,10 @@ jobs:
         run: node scripts/check-mindeleev-rc02.mjs
       - name: Enumeration Lab reversible orders and geometry
         run: node scripts/check-enumeration-lab.mjs
+      - name: Preserve canonical periodic table and Chromatica
+        run: |
+          node scripts/check-polytron-periodic.mjs
+          node scripts/check-chromatica-periodic.mjs
       - name: Preserve RC01 board, touch and physics regressions
         run: node scripts/check-mindeleev-rc01.mjs
       - name: Build RC02 into its separate public directory

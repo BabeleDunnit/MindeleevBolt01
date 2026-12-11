@@ -9,7 +9,7 @@ export type EnumerationOrder=typeof ENUMERATION_ORDERS[number];
 export const ENUMERATION_LABELS:Record<EnumerationOrder,string>={
  classic:"Current · canonical",linear:"A · Linear",chromatic:"B · Chromatic",hybrid:"C · Hybrid"
 };
-const alphabetHead="te pkgxcbs".replaceAll(" ","").split("");
+const alphabetHead="tepkgxcbs".split("");
 const alphabet=[...alphabetHead,...OPERATORS.filter(op=>!alphabetHead.includes(op))];
 const prefixes={
  chromatic:["","e","p","x","ak","ag","kk","gg","s","t"],

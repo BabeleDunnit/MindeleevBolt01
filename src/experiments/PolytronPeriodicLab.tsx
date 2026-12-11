@@ -342,7 +342,7 @@ export default function PolytronPeriodicLab(){
    instance.onmessage=(event:MessageEvent<{
     kind:string;entries?:PeriodicEntry[];error?:string
    }>)=>{
-    if(!active)return;
+    if(!active||worker.current!==instance)return;
     if(event.data.kind==="rows"&&event.data.entries){
      setEntries(previous=>{
       const updated=previous.slice();
@@ -393,6 +393,7 @@ export default function PolytronPeriodicLab(){
  },[visible,palette,gradient]);
  const selectOrder=(next:EnumerationOrder)=>{
   if(next===order)return;
+  worker.current?.terminate();worker.current=null;
   setEntries([]);setWorkerError("");setCurrentFocus(null);setLookupMessage("");setOrder(next);
  };
  const toggleLab=()=>{
